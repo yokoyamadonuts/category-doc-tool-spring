@@ -1,0 +1,80 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # domain と api。:api:test は catdoc-verify を使うので、Lean のツールチェーンが要る。
+  # Testcontainers は runner の Docker で MySQL を立てる。
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build catdoc-verify
+        run: catdoc-verified/scripts/build-exe.sh
+      - run: ./gradlew build
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Read the catdoc-verified commit
+        id: verifier
+        run: echo "commit=$(git -C catdoc-verified rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Start docker compose
+        env:
+          CATDOC_COMMIT: ${{ steps.verifier.outputs.commit }}
+        # MySQL の healthcheck(mysqladmin ping)は初期化の途中でも通ることがあり、
+        # そのとき api は最初の起動で落ちる。compose.yaml を直すまでは、1度だけ立ち上げ直す。
+        run: docker compose up -d --build --wait || docker compose up -d --wait
+      - name: The image runs the pinned catdoc-verify
+        run: test "$(docker compose exec -T api /app/bin/catdoc-verify --commit)" = "${{ steps.verifier.outputs.commit }}"
+      - name: Run Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+      - name: Show docker compose logs
+        if: failure()
+        run: docker compose logs
