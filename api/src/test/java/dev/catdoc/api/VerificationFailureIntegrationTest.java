@@ -37,8 +37,9 @@ class VerificationFailureIntegrationTest {
     void 検証が失敗したら500のProblem_Details() {
         given(verifier.verify(any())).willThrow(new VerifierFailedException("boom"));
         var file = new MockMultipartFile("file", "dev-project.zip", "application/zip", ExampleArchives.zip("dev-project"));
-        var location = mvc.post().uri("/api/projects").multipart().file(file).exchange()
-                .getResponse().getHeader("Location");
+        var imported = mvc.post().uri("/api/projects").multipart().file(file).exchange();
+        assertThat(imported).hasStatus(HttpStatus.CREATED);
+        var location = imported.getResponse().getHeader("Location");
 
         assertThat(mvc.get().uri(location + "/verification"))
                 .hasStatus(HttpStatus.INTERNAL_SERVER_ERROR)

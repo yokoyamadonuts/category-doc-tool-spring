@@ -166,7 +166,7 @@ class CatdocVerifierTest {
         try {
             assertThatThrownBy(() -> fake("hang.sh", Duration.ofSeconds(1)).verify(graphOf()))
                     .isInstanceOf(VerifierFailedException.class)
-                    .hasMessageContaining("did not finish");
+                    .hasMessage("catdoc-verify timed out after 1s");
         } finally {
             watching.set(false);
             watcher.join();
@@ -184,14 +184,14 @@ class CatdocVerifierTest {
     void 終了コードが0でなければ失敗() {
         assertThatThrownBy(() -> fake("crash.sh", Duration.ofSeconds(10)).verify(graphOf()))
                 .isInstanceOf(VerifierFailedException.class)
-                .hasMessageContaining("exited with code 3");
+                .hasMessage("catdoc-verify exited with code 3");
     }
 
     @Test
     void errorのキーがあれば理由つきで失敗() {
         assertThatThrownBy(() -> fake("error.sh", Duration.ofSeconds(10)).verify(graphOf()))
                 .isInstanceOf(VerifierFailedException.class)
-                .hasMessageContaining("bad input");
+                .hasMessage("catdoc-verify rejected the input: bad input");
     }
 
     @Test
@@ -199,5 +199,13 @@ class CatdocVerifierTest {
         assertThatThrownBy(() -> fake("empty.sh", Duration.ofSeconds(10)).verify(graphOf()))
                 .isInstanceOf(VerifierFailedException.class)
                 .hasMessageContaining("nothing to standard output");
+    }
+
+    @Test
+    void 標準出力がJSONでなければ失敗し_詳細は原因に持つ() {
+        assertThatThrownBy(() -> fake("garbage.sh", Duration.ofSeconds(10)).verify(graphOf()))
+                .isInstanceOf(VerifierFailedException.class)
+                .hasMessage("catdoc-verify wrote output that is not a verification report")
+                .hasCauseInstanceOf(tools.jackson.core.JacksonException.class);
     }
 }

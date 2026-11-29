@@ -31,9 +31,11 @@ cd category-doc-tool-spring
 CATDOC_COMMIT=$(git -C catdoc-verified rev-parse HEAD) docker compose up -d --build
 ```
 
-- clone 済みなら、`git submodule update --init` で submodule を取ってきます
+- clone 済みなら、`git submodule update --init` で submodule を取ってきます。pull で submodule の pin が変わったときも、同じコマンドで合わせます
 - api のイメージを作るときに、Lean のツールチェーンを入れて `catdoc-verify` をビルドします。初回は時間がかかります
 - `CATDOC_COMMIT` は、イメージの中の `catdoc-verify --commit` が返す commit です。イメージに `.git` は入らないので、外から渡します。省くと `unknown` になります
+- Docker のビルドは commit を `CATDOC_COMMIT` から取ります。dirty な submodule から作ったイメージも、clean な commit の印になります。イメージは clean なチェックアウトから作ってください
+- 検証のタイムアウトは、環境変数 `CATDOC_VERIFIER_TIMEOUT`(設定 `catdoc.verifier.timeout`、既定 10 秒)で変えられます。たとえば `20s` と書きます
 
 - 画面: http://localhost:18080
 - API: http://localhost:18081/api/projects

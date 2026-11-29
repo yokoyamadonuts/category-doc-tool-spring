@@ -23,7 +23,11 @@ class VerifierVersionTest {
 
         var submoduleCommit = run(new ProcessBuilder("git", "-C", SUBMODULE.toString(), "rev-parse", "HEAD")).strip();
         var builtCommit = run(new ProcessBuilder(EXECUTABLE.toString(), "--commit"));
+        // 親が固定している commit(gitlink)。pin を上げたのに submodule が古いままなら、ここで落ちる
+        var pinnedCommit = run(new ProcessBuilder("git", "-C", SUBMODULE.getParent().toString(), "ls-tree", "HEAD",
+                SUBMODULE.getFileName().toString())).strip().split("\\s+")[2];
 
+        assertThat(submoduleCommit).isEqualTo(pinnedCommit);
         assertThat(builtCommit).isEqualTo(submoduleCommit);
     }
 

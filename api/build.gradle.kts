@@ -47,6 +47,8 @@ val buildVerifier by tasks.registering(Exec::class) {
 	description = "Builds the catdoc-verify executable from the catdoc-verified submodule."
 	workingDir = verifierDir
 	commandLine("scripts/build-exe.sh")
+	// build-exe.sh は CATDOC_COMMIT があるとそのまま使い、-dirty も付けない。環境から継がず、いつも git から求める
+	environment.remove("CATDOC_COMMIT")
 	inputs.files(
 		fileTree(verifierDir) {
 			include("*.lean", "CatdocVerified/**/*.lean")
@@ -55,6 +57,8 @@ val buildVerifier by tasks.registering(Exec::class) {
 		verifierDir.resolve("lean-toolchain"),
 	).withPropertyName("verifierSources").withPathSensitivity(PathSensitivity.RELATIVE)
 	outputs.file(verifierExe)
+	// 入力が同じでも pin や dirty が変わると --commit が変わる。lake は差分ビルドなので、毎回走らせても安い
+	outputs.upToDateWhen { false }
 }
 
 tasks.withType<Test> {

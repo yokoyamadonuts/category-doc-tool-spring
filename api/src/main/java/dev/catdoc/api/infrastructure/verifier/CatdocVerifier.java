@@ -98,7 +98,7 @@ class CatdocVerifier implements Verifier {
         try {
             return new ProcessBuilder(properties.path().toString()).start();
         } catch (IOException e) {
-            throw new VerifierFailedException("Failed to start catdoc-verify at " + properties.path(), e);
+            throw new VerifierFailedException("catdoc-verify could not be started", e);
         }
     }
 
@@ -123,15 +123,14 @@ class CatdocVerifier implements Verifier {
             throw timedOut(timeout);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new VerifierFailedException("Interrupted while waiting for catdoc-verify", e);
+            throw new VerifierFailedException("catdoc-verify was interrupted", e);
         } catch (ExecutionException e) {
-            throw new VerifierFailedException("Failed to communicate with catdoc-verify: " + e.getCause(),
-                    e.getCause());
+            throw new VerifierFailedException("catdoc-verify could not be communicated with", e.getCause());
         }
     }
 
     private static VerifierFailedException timedOut(Duration timeout) {
-        return new VerifierFailedException("catdoc-verify did not finish within " + timeout.toMillis() + " ms");
+        return new VerifierFailedException("catdoc-verify timed out after " + timeout.toSeconds() + "s");
     }
 
     private static long remaining(long deadline) {
@@ -192,7 +191,7 @@ class CatdocVerifier implements Verifier {
         try {
             root = json.readTree(out);
         } catch (JacksonException e) {
-            throw new VerifierFailedException("catdoc-verify wrote invalid JSON: " + e.getOriginalMessage(), e);
+            throw new VerifierFailedException("catdoc-verify wrote output that is not a verification report", e);
         }
         if (root == null || !root.isObject()) {
             throw malformed("the output is not a JSON object");
@@ -253,7 +252,9 @@ class CatdocVerifier implements Verifier {
         return node.booleanValue();
     }
 
+    /** 理由はメッセージに入れず(応答の detail になる)、ログに残るよう原因として渡す。 */
     private static VerifierFailedException malformed(String reason) {
-        return new VerifierFailedException("catdoc-verify wrote an unexpected result: " + reason);
+        return new VerifierFailedException("catdoc-verify wrote output that is not a verification report",
+                new IllegalStateException(reason));
     }
 }
