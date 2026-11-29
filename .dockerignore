@@ -3,3 +3,7 @@
 web
 e2e
 .git
+catdoc-verified/.git
+catdoc-verified/.lake
+catdoc-verified/build
+catdoc-verified/bridge

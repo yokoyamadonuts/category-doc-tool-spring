@@ -16,6 +16,8 @@ services:
     build:
       context: .
       dockerfile: api/Dockerfile
+      args:
+        CATDOC_COMMIT: "${CATDOC_COMMIT:-unknown}"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/catdoc
       SPRING_DATASOURCE_USERNAME: catdoc
