@@ -39,8 +39,28 @@ dependencies {
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+val verifierDir = rootProject.file("catdoc-verified")
+val verifierExe = verifierDir.resolve("build/bin/catdoc-verify")
+
+val buildVerifier by tasks.registering(Exec::class) {
+	group = "build"
+	description = "Builds the catdoc-verify executable from the catdoc-verified submodule."
+	workingDir = verifierDir
+	commandLine("scripts/build-exe.sh")
+	inputs.files(
+		fileTree(verifierDir) {
+			include("*.lean", "CatdocVerified/**/*.lean")
+		},
+		verifierDir.resolve("lakefile.lean"),
+		verifierDir.resolve("lean-toolchain"),
+	).withPropertyName("verifierSources").withPathSensitivity(PathSensitivity.RELATIVE)
+	outputs.file(verifierExe)
+}
+
 tasks.withType<Test> {
 	useJUnitPlatform()
+	dependsOn(buildVerifier)
+	systemProperty("catdoc.verifier.path", verifierExe.absolutePath)
 	systemProperty("openapi.spec", rootProject.file("openapi/openapi.yaml").absolutePath)
 	systemProperty("examples.dir", rootProject.file("examples").absolutePath)
 }
