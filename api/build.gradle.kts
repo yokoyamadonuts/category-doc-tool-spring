@@ -36,6 +36,8 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-testcontainers")
 	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 	testImplementation("org.testcontainers:testcontainers-mysql")
+	testImplementation("net.jqwik:jqwik:1.10.2")
+	testImplementation("net.jqwik:jqwik-spring:0.12.0")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -67,4 +69,8 @@ tasks.withType<Test> {
 	systemProperty("catdoc.verifier.path", verifierExe.absolutePath)
 	systemProperty("openapi.spec", rootProject.file("openapi/openapi.yaml").absolutePath)
 	systemProperty("examples.dir", rootProject.file("examples").absolutePath)
+	// jqwik の種。JQWIK_SEED があればその種で回し(CI)、なければ乱数の種で回す(手元)。失敗したときの種は出力に出る
+	System.getenv("JQWIK_SEED")?.let { systemProperty("catdoc.pbt.seed", it) }
+	// 失敗した試行の記録は、作業の木を汚さないよう build の下に置く
+	systemProperty("jqwik.database", layout.buildDirectory.file("jqwik-database").get().asFile.absolutePath)
 }
