@@ -54,7 +54,7 @@ test.describe('dev-project の画面', () => {
     const shortest = page.getByRole('region', { name: '最短経路' })
     await expect(shortest).toContainText('認証サービスKubernetes設定')
     await expect(shortest).toContainText('connects')
-    await expect(page.getByRole('region', { name: '全経路 2 本' }).getByRole('listitem')).toHaveCount(2)
+    await expect(page.getByRole('region', { name: '全経路 3 本' }).getByRole('listitem')).toHaveCount(3)
   })
 
   test('関手をつないで追跡の表を作る', async ({ page }) => {
@@ -100,6 +100,61 @@ categories:
 
     await expect(page.getByText('誤りが 1 件あります')).toBeVisible()
     await expect(page.getByText("Object 'a' lacks an identity morphism (id: a → a)")).toBeVisible()
+  } finally {
+    await request.delete(location)
+  }
+})
+
+test('合成の欠けたプロジェクトは、検証で文言どおりの誤りを出す', async ({ page, request }) => {
+  const zip = zipOf({
+    'category.yaml': `
+categories:
+  - id: c
+    name: C
+    objects:
+      - id: a
+        title: A
+        domain: d
+      - id: b
+        title: B
+        domain: d
+      - id: c
+        title: C
+        domain: d
+    morphisms:
+      - id: f
+        name: f
+        source: a
+        target: b
+      - id: g
+        name: g
+        source: b
+        target: c
+      - id: id-a
+        name: id
+        source: a
+        target: a
+        identity: true
+      - id: id-b
+        name: id
+        source: b
+        target: b
+        identity: true
+      - id: id-c
+        name: id
+        source: c
+        target: c
+        identity: true
+`,
+  })
+  const response = await importZip(request, zip, 'missing-composition')
+  const location = response.headers()['location']
+
+  try {
+    await page.goto(`${location.replace('/api', '')}/verification`)
+
+    await expect(page.getByText('誤りが 1 件あります')).toBeVisible()
+    await expect(page.getByText('Missing composition: g∘f (a → c)')).toBeVisible()
   } finally {
     await request.delete(location)
   }

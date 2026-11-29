@@ -37,7 +37,7 @@ test('README の画像を撮る', async ({ page, request }) => {
     await page.screenshot({ path: join(images, 'traceability.png') })
 
     await page.goto(`${base}/paths?category=infrastructure&from=infra-k8s-auth&to=infra-database`)
-    await expect(page.getByRole('region', { name: '全経路 2 本' })).toBeVisible()
+    await expect(page.getByRole('region', { name: '全経路 3 本' })).toBeVisible()
     await page.screenshot({ path: join(images, 'paths.png') })
   } finally {
     await request.delete(location)
