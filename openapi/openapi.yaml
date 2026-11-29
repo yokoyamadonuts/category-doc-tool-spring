@@ -136,6 +136,8 @@ paths:
                 $ref: '#/components/schemas/VerificationReport'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/projects/{projectId}/paths:
     parameters:
       - $ref: '#/components/parameters/ProjectId'
@@ -224,6 +226,12 @@ components:
             $ref: '#/components/schemas/Problem'
     ImportRejected:
       description: YAML の形式違反や参照切れ。誤りを errors に並べる
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: 検証そのものができなかった(検証器の異常終了やタイムアウトなど)。理由を detail に入れる
       content:
         application/problem+json:
           schema:

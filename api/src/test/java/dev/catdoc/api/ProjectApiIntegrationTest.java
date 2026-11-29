@@ -2,8 +2,13 @@ package dev.catdoc.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -25,9 +30,13 @@ class ProjectApiIntegrationTest {
     MockMvcTester mvc;
 
     private String importDevProject() {
-        var file = new MockMultipartFile("file", "dev-project.zip", "application/zip", ExampleArchives.zip("dev-project"));
+        return importArchive("dev-project", ExampleArchives.zip("dev-project"));
+    }
+
+    private String importArchive(String name, byte[] zip) {
+        var file = new MockMultipartFile("file", name + ".zip", "application/zip", zip);
         var result = mvc.post().uri("/api/projects").multipart().file(file).exchange();
-        assertThat(result).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.name").isEqualTo("dev-project");
+        assertThat(result).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.name").isEqualTo(name);
         var location = result.getResponse().getHeader("Location");
         assertThat(location).matches("/api/projects/[0-9a-f-]{36}");
         return location;
@@ -52,7 +61,7 @@ class ProjectApiIntegrationTest {
                  "categories": [
                    {"id": "requirements", "name": "Requirements", "objectCount": 2, "morphismCount": 3},
                    {"id": "specifications"}, {"id": "design"}, {"id": "internal-spec"},
-                   {"id": "infrastructure", "objectCount": 3, "morphismCount": 6}],
+                   {"id": "infrastructure", "objectCount": 3, "morphismCount": 7}],
                  "functors": [
                    {"id": "specify-functor", "sourceCategory": "requirements", "targetCategory": "specifications"},
                    {"id": "design-functor"}, {"id": "implement-functor"}, {"id": "deploy-functor"}],
@@ -82,23 +91,62 @@ class ProjectApiIntegrationTest {
         assertThat(object).bodyJson().extractingPath("$.content").asString().startsWith("# 認証システム要件");
     }
 
-    @Test
-    void 検証と経路と追跡の表を計算する() {
-        var location = importDevProject();
+    /** 期待は catdoc-verified の cases にある、同じ例を検証器に流した結果。 */
+    @ParameterizedTest
+    @ValueSource(strings = {"dev-project", "math-docs"})
+    void dev_projectとmath_docsは_すべての項目がvalid(String example) throws IOException {
+        var location = importArchive(example, ExampleArchives.zip(example));
+        var expected = Files.readString(Path.of(System.getProperty("examples.dir"))
+                .resolveSibling("catdoc-verified/cases").resolve(example).resolve("expected.json"));
 
-        assertThat(mvc.get().uri(location + "/verification")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                {"valid": true,
-                 "categories": [{"id": "requirements", "valid": true, "errors": [], "warnings": []},
-                                {}, {}, {}, {}],
-                 "functors": [{"id": "specify-functor", "valid": true}, {}, {}, {}],
+        var verification = mvc.get().uri(location + "/verification").exchange();
+        assertThat(verification).hasStatusOk().bodyJson().isStrictlyEqualTo(expected);
+        assertThat(verification).bodyJson().extractingPath("$..valid").asArray().isNotEmpty().containsOnly(true);
+    }
+
+    @Test
+    void 合成の表の重複した行と恒等射の欠けを_APIの結果まで文言どおりに返す() {
+        var yaml = """
+                categories:
+                  - id: c
+                    name: C
+                    objects:
+                      - {id: a, title: A, domain: d}
+                      - {id: b, title: B, domain: d}
+                      - {id: c, title: C, domain: d}
+                    morphisms:
+                      - {id: f, name: f, source: a, target: b}
+                      - {id: g, name: g, source: b, target: c}
+                      - {id: h, name: h, source: a, target: c}
+                      - {id: id-b, name: id_b, source: b, target: b, identity: true}
+                      - {id: id-c, name: id_c, source: c, target: c, identity: true}
+                    compositions:
+                      - {first: f, then: g, result: h}
+                      - {first: f, then: g, result: h}
+                """;
+        var location = importArchive("broken-category", ZipBytes.of("category.yaml", yaml));
+
+        assertThat(mvc.get().uri(location + "/verification")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
+                {"valid": false,
+                 "categories": [{"id": "c", "name": "C", "valid": false,
+                                 "errors": ["Object 'a' lacks an identity morphism (id: a → a)",
+                                            "Composition g∘f is defined more than once"],
+                                 "warnings": []}],
+                 "functors": [],
                  "naturalTransformations": []}
                 """);
+    }
+
+    @Test
+    void 経路と追跡の表を計算する() {
+        var location = importDevProject();
 
         assertThat(mvc.get().uri(location + "/paths").param("from", "infra-k8s-auth").param("to", "infra-database"))
                 .hasStatusOk().bodyJson().isLenientlyEqualTo("""
                         {"from": "infra-k8s-auth", "to": "infra-database", "categoryId": "infrastructure",
                          "shortest": [{"id": "infra-auth-uses-db"}],
                          "all": [[{"id": "infra-auth-uses-db"}],
+                                 [{"id": "infra-auth-uses-db-via-user"}],
                                  [{"id": "infra-auth-uses-user"}, {"id": "infra-user-uses-db"}]]}
                         """);
 

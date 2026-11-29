@@ -4,6 +4,7 @@ import dev.catdoc.api.application.ArchiveTooLargeException;
 import dev.catdoc.api.application.ImportRejectedException;
 import dev.catdoc.api.application.InvalidRequestException;
 import dev.catdoc.api.application.NotFoundException;
+import dev.catdoc.api.application.VerifierFailedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -42,6 +43,15 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "The archive has %d error(s)".formatted(e.errors().size()));
         problem.setTitle("Import rejected");
         problem.setProperty("errors", e.errors());
+        return problem;
+    }
+
+    /** 検証の結果ではないことを示す。理由は detail に入れ、原因はログに残す。 */
+    @ExceptionHandler
+    ProblemDetail handle(VerifierFailedException e) {
+        log.error("Verification failed", e);
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
+        problem.setTitle("Verification failed");
         return problem;
     }
 

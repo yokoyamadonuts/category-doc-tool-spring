@@ -34,12 +34,14 @@ categories:
         name: id_user
         source: req-user-management
         target: req-user-management
+        identity: true
         metadata:
           isIdentity: true
       - id: id-req-auth
         name: id_auth
         source: req-auth-system
         target: req-auth-system
+        identity: true
         metadata:
           isIdentity: true
 
@@ -74,12 +76,14 @@ categories:
         name: id_user_api
         source: spec-user-api
         target: spec-user-api
+        identity: true
         metadata:
           isIdentity: true
       - id: id-spec-auth
         name: id_auth_api
         source: spec-auth-api
         target: spec-auth-api
+        identity: true
         metadata:
           isIdentity: true
 
@@ -112,12 +116,14 @@ categories:
         name: id_user_svc
         source: design-user-service
         target: design-user-service
+        identity: true
         metadata:
           isIdentity: true
       - id: id-design-auth
         name: id_auth_svc
         source: design-auth-service
         target: design-auth-service
+        identity: true
         metadata:
           isIdentity: true
 
@@ -150,12 +156,14 @@ categories:
         name: id_user_repo
         source: internal-user-repository
         target: internal-user-repository
+        identity: true
         metadata:
           isIdentity: true
       - id: id-internal-jwt
         name: id_jwt
         source: internal-jwt-handler
         target: internal-jwt-handler
+        identity: true
         metadata:
           isIdentity: true
 
@@ -202,24 +210,37 @@ categories:
         target: infra-k8s-user
         metadata:
           description: 認証サービスはユーザーサービスに依存
+      - id: infra-auth-uses-db-via-user
+        name: connects∘depends
+        source: infra-k8s-auth
+        target: infra-database
+        metadata:
+          description: 認証サービスはユーザーサービスを経由してDBに接続
       - id: id-infra-user
         name: id_k8s_user
         source: infra-k8s-user
         target: infra-k8s-user
+        identity: true
         metadata:
           isIdentity: true
       - id: id-infra-auth
         name: id_k8s_auth
         source: infra-k8s-auth
         target: infra-k8s-auth
+        identity: true
         metadata:
           isIdentity: true
       - id: id-infra-db
         name: id_db
         source: infra-database
         target: infra-database
+        identity: true
         metadata:
           isIdentity: true
+    compositions:
+      - first: infra-auth-uses-user
+        then: infra-user-uses-db
+        result: infra-auth-uses-db-via-user
 
 # ==============================================================================
 # 関手（Functors）- ドキュメント層間の整合性マッピング

@@ -79,12 +79,12 @@ final class ProjectResponses {
         }
     }
 
+    /** 検証器が返した項目を、順も値もそのまま写す。 */
     record VerificationEntry(String id, String name, boolean valid, List<String> errors, List<String> warnings) {
 
-        static List<VerificationEntry> from(List<AnalysisService.VerificationEntry> entries) {
+        static List<VerificationEntry> from(List<dev.catdoc.api.application.VerificationReport.Entry> entries) {
             return entries.stream()
-                    .map(e -> new VerificationEntry(e.id(), e.name(), e.result().isValid(), e.result().errors(),
-                            e.result().warnings()))
+                    .map(e -> new VerificationEntry(e.id(), e.name(), e.valid(), e.errors(), e.warnings()))
                     .toList();
         }
     }
@@ -92,8 +92,8 @@ final class ProjectResponses {
     record VerificationReport(boolean valid, List<VerificationEntry> categories, List<VerificationEntry> functors,
             List<VerificationEntry> naturalTransformations) {
 
-        static VerificationReport from(AnalysisService.VerificationReport report) {
-            return new VerificationReport(report.isValid(), VerificationEntry.from(report.categories()),
+        static VerificationReport from(dev.catdoc.api.application.VerificationReport report) {
+            return new VerificationReport(report.valid(), VerificationEntry.from(report.categories()),
                     VerificationEntry.from(report.functors()), VerificationEntry.from(report.naturalTransformations()));
         }
     }
