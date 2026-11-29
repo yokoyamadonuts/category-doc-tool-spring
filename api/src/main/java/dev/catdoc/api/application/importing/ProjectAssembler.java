@@ -165,7 +165,7 @@ public final class ProjectAssembler {
             }
             if (valid) {
                 morphisms.add(new Morphism(morphism.id(), morphism.name(), morphism.source(), morphism.target(),
-                        morphism.metadata()));
+                        false, morphism.metadata()));
             }
         }
         return morphisms;

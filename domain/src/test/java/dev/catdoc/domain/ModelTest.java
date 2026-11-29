@@ -30,6 +30,9 @@ class ModelTest {
                 Arguments.of("target", (Consumer<String>) v -> Morphism.of("f", "f", "A", v)),
                 Arguments.of("id", (Consumer<String>) v -> new Category(v, "C", List.of(), List.of())),
                 Arguments.of("name", (Consumer<String>) v -> new Category("c", v, List.of(), List.of())),
+                Arguments.of("first", (Consumer<String>) v -> new Composition(v, "g", "gf")),
+                Arguments.of("then", (Consumer<String>) v -> new Composition("f", v, "gf")),
+                Arguments.of("result", (Consumer<String>) v -> new Composition("f", "g", v)),
                 Arguments.of("id", (Consumer<String>) v -> new Functor(v, "F", "s", "t", Map.of(), Map.of())),
                 Arguments.of("name", (Consumer<String>) v -> new Functor("F", v, "s", "t", Map.of(), Map.of())),
                 Arguments.of("sourceCategory", (Consumer<String>) v -> new Functor("F", "F", v, "t", Map.of(), Map.of())),
@@ -93,13 +96,21 @@ class ModelTest {
         }
 
         @Test
-        void 恒等射は始点と終点が同じ() {
+        void Morphism_identityは印のついた恒等射を作る() {
             var id = Morphism.identity("A");
 
             assertThat(id.id()).isEqualTo("id-A");
             assertThat(id.name()).isEqualTo("id_A");
+            assertThat(id.source()).isEqualTo("A");
+            assertThat(id.target()).isEqualTo("A");
+            assertThat(id.identity()).isTrue();
             assertThat(id.isIdentity()).isTrue();
             assertThat(f.isIdentity()).isFalse();
+        }
+
+        @Test
+        void 始点と終点が同じでも印がなければ恒等射ではない() {
+            assertThat(Morphism.of("e", "e", "a", "a").isIdentity()).isFalse();
         }
 
         @Test
@@ -141,6 +152,25 @@ class ModelTest {
 
             assertThat(created.objects()).hasSize(1);
             assertThatThrownBy(() -> created.objects().clear()).isInstanceOf(UnsupportedOperationException.class);
+        }
+    }
+
+    @Nested
+    class 合成の表 {
+
+        @Test
+        void Categoryは合成の表を写して持つ() {
+            var rows = new ArrayList<>(List.of(new Composition("f", "g", "gf")));
+            var created = new Category("c", "C", List.of(), List.of(), rows);
+            rows.add(new Composition("f", "h", "hf"));
+
+            assertThat(created.compositions()).containsExactly(new Composition("f", "g", "gf"));
+            assertThatThrownBy(() -> created.compositions().clear()).isInstanceOf(UnsupportedOperationException.class);
+        }
+
+        @Test
+        void 四引数のCategoryは合成の表が空() {
+            assertThat(new Category("c", "C", List.of(), List.of()).compositions()).isEmpty();
         }
     }
 

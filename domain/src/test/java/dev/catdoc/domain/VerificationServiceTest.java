@@ -14,6 +14,11 @@ class VerificationServiceTest {
         return CategoryObject.of(id, id, "test");
     }
 
+    /** ID が id-{対象} の命名に従わない、印つきの恒等射。 */
+    private static Morphism markedIdentity(String id, String objectId) {
+        return new Morphism(id, id, objectId, objectId, true, Map.of());
+    }
+
     private static Morphism arrow(String id, String source, String target) {
         return Morphism.of(id, id, source, target);
     }
@@ -172,9 +177,9 @@ class VerificationServiceTest {
         @Test
         void 恒等射のIDが命名規則に従わなくても保存を確かめる() {
             // 既存版は id-{対象} という命名を前提にしていたため、この誤りを見逃していた
-            var src = new Category("src", "Source", List.of(obj("A")), List.of(arrow("loop-a", "A", "A")));
+            var src = new Category("src", "Source", List.of(obj("A")), List.of(markedIdentity("loop-a", "A")));
             var tgt = new Category("tgt", "Target", List.of(obj("A'"), obj("B'")),
-                    List.of(arrow("loop-a2", "A'", "A'"), arrow("h", "A'", "B'")));
+                    List.of(markedIdentity("loop-a2", "A'"), arrow("h", "A'", "B'")));
             var functor = new Functor("F", "F", "src", "tgt", Map.of("A", "A'"), Map.of("loop-a", "h"));
 
             var result = VerificationService.verifyFunctor(functor, src, tgt);

@@ -40,6 +40,14 @@ class TraversalServiceTest {
     class 最短経路 {
 
         @Test
+        void 印のない自己射があっても最短経路は変わらない() {
+            var category = new Category("c", "C", List.of(obj("a"), obj("b")),
+                    List.of(arrow("aa", "a", "a"), arrow("ab", "a", "b")));
+
+            assertThat(ids(TraversalService.shortestPath(category, "a", "b"))).containsExactly("ab");
+        }
+
+        @Test
         void 隣り合う文書は射1本() {
             assertThat(ids(TraversalService.shortestPath(GRAPH, "A", "B"))).containsExactly("ab");
         }

@@ -156,7 +156,7 @@ class JdbcProjectRepository implements ProjectRepository {
                         WHERE project_id = ? ORDER BY position""").param(key)
                 .query((rs, n) -> Map.entry(rs.getString("category_id"), new Morphism(rs.getString("id"),
                         rs.getString("name"), rs.getString("source_id"), rs.getString("target_id"),
-                        read(rs.getString("metadata")))))
+                        false, read(rs.getString("metadata")))))
                 .list());
         var categories = jdbc.sql("SELECT id, name FROM categories WHERE project_id = ? ORDER BY position")
                 .param(key)

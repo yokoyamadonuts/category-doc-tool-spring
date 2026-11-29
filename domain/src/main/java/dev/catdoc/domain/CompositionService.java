@@ -13,7 +13,7 @@ public final class CompositionService {
 
     /** g∘f を作り、metadata の composedFrom に元の射の ID を残す。 */
     public static Optional<Morphism> composeMorphisms(Morphism f, Morphism g) {
-        return Morphism.compose(f, g).map(gf -> new Morphism(gf.id(), gf.name(), gf.source(), gf.target(),
+        return Morphism.compose(f, g).map(gf -> new Morphism(gf.id(), gf.name(), gf.source(), gf.target(), false,
                 Map.of("composedFrom", List.of(f.id(), g.id()))));
     }
 
