@@ -4,6 +4,7 @@ import dev.catdoc.api.application.ImportRejectedException;
 import dev.catdoc.api.application.ProjectGraph;
 import dev.catdoc.domain.Category;
 import dev.catdoc.domain.CategoryObject;
+import dev.catdoc.domain.Composition;
 import dev.catdoc.domain.Functor;
 import dev.catdoc.domain.Morphism;
 import dev.catdoc.domain.NaturalTransformation;
@@ -48,8 +49,9 @@ public final class ProjectAssembler {
             }
             var objects = objects(category, at, objectIds, contents, errors);
             var morphisms = morphisms(category, at, errors);
+            var compositions = compositions(category, at, errors);
             if (valid) {
-                categories.add(new Category(category.id(), category.name(), objects, morphisms));
+                categories.add(new Category(category.id(), category.name(), objects, morphisms, compositions));
             }
         }
 
@@ -165,10 +167,30 @@ public final class ProjectAssembler {
             }
             if (valid) {
                 morphisms.add(new Morphism(morphism.id(), morphism.name(), morphism.source(), morphism.target(),
-                        false, morphism.metadata()));
+                        morphism.identity(), morphism.metadata()));
             }
         }
         return morphisms;
+    }
+
+    /** 行の欄が欠けていなければ取り込む。参照の誤りと重複した行は検証が示すので弾かない。 */
+    private static List<Composition> compositions(CategoryDefinition category, String categoryAt, List<String> errors) {
+        var compositions = new ArrayList<Composition>();
+        for (int k = 0; k < category.compositions().size(); k++) {
+            var composition = category.compositions().get(k);
+            var at = "%s.compositions[%d]".formatted(categoryAt, k);
+            if (composition == null) {
+                errors.add(at + ": composition is empty");
+                continue;
+            }
+            boolean valid = require(errors, at, "first", composition.first())
+                    & require(errors, at, "then", composition.then())
+                    & require(errors, at, "result", composition.result());
+            if (valid) {
+                compositions.add(new Composition(composition.first(), composition.then(), composition.result()));
+            }
+        }
+        return compositions;
     }
 
     private record Documents(Map<String, DocumentDefinition> byObject, List<String> duplicates) {

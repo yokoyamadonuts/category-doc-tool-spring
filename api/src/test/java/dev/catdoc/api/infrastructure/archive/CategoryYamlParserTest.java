@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.catdoc.api.application.ImportRejectedException;
+import dev.catdoc.api.application.importing.CompositionDefinition;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -52,6 +53,47 @@ class CategoryYamlParserTest {
         assertThat(category.morphisms().getFirst().source()).isEqualTo("a");
         assertThat(definition.functors().getFirst().objectMapping()).containsEntry("a", "a");
         assertThat(definition.naturalTransformations().getFirst().components()).containsEntry("a", "id-a");
+    }
+
+    @Test
+    void identityとcompositionsを読む() {
+        var definition = CategoryYamlParser.parse("""
+                categories:
+                  - id: c
+                    name: C
+                    morphisms:
+                      - id: id-a
+                        name: id_a
+                        source: a
+                        target: a
+                        identity: true
+                    compositions:
+                      - first: f
+                        then: g
+                        result: h
+                """);
+
+        var category = definition.categories().getFirst();
+        assertThat(category.morphisms().getFirst().identity()).isTrue();
+        assertThat(category.compositions()).containsExactly(new CompositionDefinition("f", "g", "h"));
+    }
+
+    @Test
+    void identityを書かなければfalse() {
+        var definition = CategoryYamlParser.parse("""
+                categories:
+                  - id: c
+                    name: C
+                    morphisms:
+                      - id: f
+                        name: f
+                        source: a
+                        target: a
+                """);
+
+        var category = definition.categories().getFirst();
+        assertThat(category.morphisms().getFirst().identity()).isFalse();
+        assertThat(category.compositions()).isEmpty();
     }
 
     @Test
