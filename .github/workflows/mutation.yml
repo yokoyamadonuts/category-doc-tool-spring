@@ -3,6 +3,9 @@ name: mutation
 # ミューテーションテストは時間がかかるので、push や PR では回さない。
 # 手で起動するか、週に1回(月曜 03:00 UTC)だけ回す。
 on:
+  # 一時的: main にこのファイルがないと手で起動できないので、マージ前の1回だけ push で回す
+  push:
+    branches: [feature/lean-verifier]
   workflow_dispatch:
   schedule:
     - cron: '0 3 * * 1'
