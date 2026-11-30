@@ -10,6 +10,7 @@
     "lint": "oxlint --deny-warnings",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test": "vitest run",
+    "test:mutation": "stryker run",
     "gen:api": "npx --yes -p typescript@5.9 -p openapi-typescript@7.13.0 openapi-typescript ../openapi/openapi.yaml -o src/api/schema.d.ts"
   },
   "dependencies": {
@@ -22,6 +23,8 @@
     "react-router": "^8.4.0"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
