@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,14 @@ class TraversalServiceTest {
     class 最短経路 {
 
         @Test
+        void 印のない自己射があっても最短経路は変わらない() {
+            var category = new Category("c", "C", List.of(obj("a"), obj("b")),
+                    List.of(arrow("aa", "a", "a"), arrow("ab", "a", "b")));
+
+            assertThat(ids(TraversalService.shortestPath(category, "a", "b"))).containsExactly("ab");
+        }
+
+        @Test
         void 隣り合う文書は射1本() {
             assertThat(ids(TraversalService.shortestPath(GRAPH, "A", "B"))).containsExactly("ab");
         }
@@ -53,6 +62,21 @@ class TraversalServiceTest {
         @CsvSource({"A, A", "D, A", "A, E", "X, A", "A, Y"})
         void 経路がなければ空(String from, String to) {
             assertThat(TraversalService.shortestPath(GRAPH, from, to)).isEmpty();
+        }
+
+        @Test
+        void 射の終点でも文書の一覧になければ経路はない() {
+            var category = new Category("c", "C", List.of(obj("a")), List.of(arrow("ab", "a", "b")));
+
+            assertThat(TraversalService.shortestPath(category, "a", "b")).isEmpty();
+        }
+
+        @Test
+        void 恒等射の印がある射は始点と終点が違ってもたどらない() {
+            var category = new Category("c", "C", List.of(obj("a"), obj("b")),
+                    List.of(new Morphism("x", "x", "a", "b", true, Map.of())));
+
+            assertThat(TraversalService.shortestPath(category, "a", "b")).isEmpty();
         }
     }
 
@@ -74,10 +98,34 @@ class TraversalServiceTest {
                     .containsExactly(List.of("ab", "bc"));
         }
 
+        @Test
+        void 途中の文書を2度通る経路は返さない() {
+            var cyclic = new Category("c", "C", List.of(obj("A"), obj("B"), obj("C"), obj("D")),
+                    List.of(arrow("ab", "A", "B"), arrow("bc", "B", "C"), arrow("cb", "C", "B"), arrow("cd", "C", "D")));
+
+            assertThat(TraversalService.allPaths(cyclic, "A", "D")).map(TraversalServiceTest::ids)
+                    .containsExactly(List.of("ab", "bc", "cd"));
+        }
+
         @ParameterizedTest(name = "{0} から {1}")
         @CsvSource({"A, A", "D, A", "A, E", "X, A"})
         void 経路がなければ空(String from, String to) {
             assertThat(TraversalService.allPaths(GRAPH, from, to)).isEmpty();
+        }
+
+        @Test
+        void 射の終点でも文書の一覧になければ経路はない() {
+            var category = new Category("c", "C", List.of(obj("a")), List.of(arrow("ab", "a", "b")));
+
+            assertThat(TraversalService.allPaths(category, "a", "b")).isEmpty();
+        }
+
+        @Test
+        void 恒等射の印がある射は始点と終点が違ってもたどらない() {
+            var category = new Category("c", "C", List.of(obj("a"), obj("b")),
+                    List.of(new Morphism("x", "x", "a", "b", true, Map.of())));
+
+            assertThat(TraversalService.allPaths(category, "a", "b")).isEmpty();
         }
 
         @Test

@@ -11,6 +11,7 @@ import dev.catdoc.api.application.importing.ProjectArchiveReader;
 import dev.catdoc.api.application.importing.ProjectAssembler;
 import dev.catdoc.domain.Category;
 import dev.catdoc.domain.CategoryObject;
+import dev.catdoc.domain.Composition;
 import dev.catdoc.domain.Morphism;
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
@@ -51,6 +52,29 @@ class JdbcProjectRepositoryTest {
         repository.save(project);
 
         assertThat(repository.findById(project.id())).hasValue(project);
+    }
+
+    @Test
+    void 恒等射の印と合成の表を重複した行と順も含めて保存して読み戻す() {
+        var category = new Category("c", "C",
+                List.of(new CategoryObject("a", "A", "d", Map.of(), "")),
+                List.of(new Morphism("id-a", "id_a", "a", "a", true, Map.of()),
+                        Morphism.of("f", "f", "a", "a")),
+                List.of(new Composition("f", "f", "f"),
+                        new Composition("f", "f", "f"),
+                        new Composition("id-a", "f", "ghost"),
+                        new Composition("f", "id-a", "f")));
+        var project = new Project(UUID.randomUUID(), "table", Instant.parse("2026-10-23T00:00:00Z"),
+                new ProjectGraph(List.of(category, new Category("empty", "Empty", List.of(), List.of())),
+                        List.of(), List.of()));
+
+        repository.save(project);
+
+        var loaded = repository.findById(project.id()).orElseThrow();
+        assertThat(loaded).isEqualTo(project);
+        assertThat(loaded.graph().categories().getFirst().morphisms()).extracting(Morphism::isIdentity)
+                .containsExactly(true, false);
+        assertThat(loaded.graph().categories().getFirst().compositions()).containsExactlyElementsOf(category.compositions());
     }
 
     @Test
@@ -95,7 +119,7 @@ class JdbcProjectRepositoryTest {
         assertThat(repository.deleteById(project.id())).isTrue();
 
         assertThat(repository.findById(project.id())).isEmpty();
-        for (var table : List.of("categories", "objects", "morphisms", "functors", "functor_mappings")) {
+        for (var table : List.of("categories", "objects", "morphisms", "compositions", "functors", "functor_mappings")) {
             assertThat(jdbc.sql("SELECT COUNT(*) FROM " + table + " WHERE project_id = ?")
                     .param(project.id().toString()).query(Long.class).single()).as(table).isZero();
         }

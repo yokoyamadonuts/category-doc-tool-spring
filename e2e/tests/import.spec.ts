@@ -65,6 +65,7 @@ test.describe('dev-project を取り込む', () => {
     expect(paths.shortest.map((m: { id: string }) => m.id)).toEqual(['infra-auth-uses-db'])
     expect(paths.all.map((p: Array<{ id: string }>) => p.map((m) => m.id))).toEqual([
       ['infra-auth-uses-db'],
+      ['infra-auth-uses-db-via-user'],
       ['infra-auth-uses-user', 'infra-user-uses-db'],
     ])
   })

@@ -6,57 +6,25 @@ import dev.catdoc.domain.Morphism;
 import dev.catdoc.domain.Traceability;
 import dev.catdoc.domain.TraceabilityService;
 import dev.catdoc.domain.TraversalService;
-import dev.catdoc.domain.VerificationResult;
-import dev.catdoc.domain.VerificationService;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
-/** 保存したプロジェクトを読み、検証、経路、追跡の表をドメインの関数で毎回計算する。 */
+/** 保存したプロジェクトを読み、毎回計算する。検証は検証器に任せ、経路と追跡の表はドメインの関数で求める。 */
 @Service
 public class AnalysisService {
 
     private final ProjectQueryService projectQueryService;
+    private final Verifier verifier;
 
-    public AnalysisService(ProjectQueryService projectQueryService) {
+    public AnalysisService(ProjectQueryService projectQueryService, Verifier verifier) {
         this.projectQueryService = projectQueryService;
+        this.verifier = verifier;
     }
 
-    public record VerificationEntry(String id, String name, VerificationResult result) {
-    }
-
-    public record VerificationReport(List<VerificationEntry> categories, List<VerificationEntry> functors,
-            List<VerificationEntry> naturalTransformations) {
-
-        public boolean isValid() {
-            return java.util.stream.Stream.of(categories, functors, naturalTransformations)
-                    .flatMap(List::stream)
-                    .allMatch(e -> e.result().isValid());
-        }
-    }
-
+    /** @throws VerifierFailedException 検証そのものができなかったとき */
     public VerificationReport verify(UUID projectId) {
-        var graph = projectQueryService.getProject(projectId).graph();
-
-        var categories = graph.categories().stream()
-                .map(c -> new VerificationEntry(c.id(), c.name(), VerificationService.verifyCategory(c)))
-                .toList();
-        // 取り込みで参照を確かめているので、関手の元と先のカテゴリは必ずある
-        var functors = graph.functors().stream()
-                .map(f -> new VerificationEntry(f.id(), f.name(), VerificationService.verifyFunctor(f,
-                        graph.category(f.sourceCategory()).orElseThrow(),
-                        graph.category(f.targetCategory()).orElseThrow())))
-                .toList();
-        var naturalTransformations = new ArrayList<VerificationEntry>();
-        for (var nt : graph.naturalTransformations()) {
-            var f = graph.functor(nt.sourceFunctor()).orElseThrow();
-            var g = graph.functor(nt.targetFunctor()).orElseThrow();
-            var result = VerificationService.verifyNaturalTransformation(nt, f, g,
-                    graph.category(f.sourceCategory()).orElseThrow(), graph.category(f.targetCategory()).orElseThrow());
-            naturalTransformations.add(new VerificationEntry(nt.id(), nt.name(), result));
-        }
-        return new VerificationReport(categories, functors, naturalTransformations);
+        return verifier.verify(projectQueryService.getProject(projectId).graph());
     }
 
     public record PathResult(String from, String to, String categoryId, List<Morphism> shortest,

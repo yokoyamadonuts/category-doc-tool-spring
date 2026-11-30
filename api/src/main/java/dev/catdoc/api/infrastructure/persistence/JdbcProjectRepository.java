@@ -6,6 +6,7 @@ import dev.catdoc.api.application.ProjectRepository;
 import dev.catdoc.api.application.ProjectSummary;
 import dev.catdoc.domain.Category;
 import dev.catdoc.domain.CategoryObject;
+import dev.catdoc.domain.Composition;
 import dev.catdoc.domain.Functor;
 import dev.catdoc.domain.Morphism;
 import dev.catdoc.domain.NaturalTransformation;
@@ -26,7 +27,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * プロジェクトを7つの表に分けて保存し、丸ごと読み戻す。
+ * プロジェクトを8つの表に分けて保存し、丸ごと読み戻す。
  * 日時は UTC の DATETIME(6) として読み書きし、JVM やセッションのタイムゾーンに左右されないようにする。
  */
 @Repository
@@ -76,6 +77,7 @@ class JdbcProjectRepository implements ProjectRepository {
         var categories = new ArrayList<Object[]>();
         var objects = new ArrayList<Object[]>();
         var morphisms = new ArrayList<Object[]>();
+        var compositions = new ArrayList<Object[]>();
         for (var category : indexed(graph.categories())) {
             var c = category.value();
             categories.add(new Object[] {key, c.id(), c.name(), category.position()});
@@ -86,8 +88,12 @@ class JdbcProjectRepository implements ProjectRepository {
             }
             for (var morphism : indexed(c.morphisms())) {
                 var m = morphism.value();
-                morphisms.add(new Object[] {key, c.id(), m.id(), m.name(), m.source(), m.target(),
+                morphisms.add(new Object[] {key, c.id(), m.id(), m.name(), m.source(), m.target(), m.isIdentity(),
                         write(m.metadata()), morphism.position()});
+            }
+            for (var composition : indexed(c.compositions())) {
+                var t = composition.value();
+                compositions.add(new Object[] {key, c.id(), t.first(), t.then(), t.result(), composition.position()});
             }
         }
 
@@ -118,8 +124,12 @@ class JdbcProjectRepository implements ProjectRepository {
                 INSERT INTO objects (project_id, id, category_id, title, domain, metadata, content, position)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", objects);
         insert("""
-                INSERT INTO morphisms (project_id, category_id, id, name, source_id, target_id, metadata, position)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", morphisms);
+                INSERT INTO morphisms
+                    (project_id, category_id, id, name, source_id, target_id, is_identity, metadata, position)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""", morphisms);
+        insert("""
+                INSERT INTO compositions (project_id, category_id, first_id, then_id, result_id, position)
+                VALUES (?, ?, ?, ?, ?, ?)""", compositions);
         insert("""
                 INSERT INTO functors (project_id, id, name, source_category_id, target_category_id, position)
                 VALUES (?, ?, ?, ?, ?, ?)""", functors);
@@ -152,17 +162,24 @@ class JdbcProjectRepository implements ProjectRepository {
                         rs.getString("content"))))
                 .list());
         var morphismsByCategory = groupBy(jdbc.sql("""
-                        SELECT category_id, id, name, source_id, target_id, metadata FROM morphisms
+                        SELECT category_id, id, name, source_id, target_id, is_identity, metadata FROM morphisms
                         WHERE project_id = ? ORDER BY position""").param(key)
                 .query((rs, n) -> Map.entry(rs.getString("category_id"), new Morphism(rs.getString("id"),
                         rs.getString("name"), rs.getString("source_id"), rs.getString("target_id"),
-                        read(rs.getString("metadata")))))
+                        rs.getBoolean("is_identity"), read(rs.getString("metadata")))))
+                .list());
+        var compositionsByCategory = groupBy(jdbc.sql("""
+                        SELECT category_id, first_id, then_id, result_id FROM compositions
+                        WHERE project_id = ? ORDER BY position""").param(key)
+                .query((rs, n) -> Map.entry(rs.getString("category_id"), new Composition(rs.getString("first_id"),
+                        rs.getString("then_id"), rs.getString("result_id"))))
                 .list());
         var categories = jdbc.sql("SELECT id, name FROM categories WHERE project_id = ? ORDER BY position")
                 .param(key)
                 .query((rs, n) -> new Category(rs.getString("id"), rs.getString("name"),
                         objectsByCategory.getOrDefault(rs.getString("id"), List.of()),
-                        morphismsByCategory.getOrDefault(rs.getString("id"), List.of())))
+                        morphismsByCategory.getOrDefault(rs.getString("id"), List.of()),
+                        compositionsByCategory.getOrDefault(rs.getString("id"), List.of())))
                 .list();
 
         // 鍵は "OBJECT:F" や "MORPHISM:F"

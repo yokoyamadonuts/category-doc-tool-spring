@@ -1,6 +1,6 @@
-/// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { configDefaults } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
@@ -9,6 +9,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
+    // Stryker が作る作業用のコピーを拾わない
+    exclude: [...configDefaults.exclude, '.stryker-tmp/**'],
+    setupFiles: ['./src/test/setup.ts', './src/test/fastcheck.ts'],
   },
 })

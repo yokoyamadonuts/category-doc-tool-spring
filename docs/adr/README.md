@@ -19,3 +19,5 @@
 | [0007](0007-import-checks-structure-only.md) | 取り込みは構造だけを確かめ、公理の違反は検証で見せる | 採用 |
 | [0008](0008-oxlint-and-typescript-7.md) | lint を oxlint にし、型の検査を TypeScript 7 だけで行う | 採用 |
 | [0009](0009-graph-layout-with-elk.md) | グラフの配置と矢印の経路を ELK で求める | 採用 |
+| [0010](0010-verify-with-catdoc-verify.md) | 検証を、正しさを証明した catdoc-verify に任せる | 採用 |
+| [0011](0011-glibc-runtime-image.md) | api の実行用イメージを glibc のものにする | 採用 |

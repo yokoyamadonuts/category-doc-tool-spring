@@ -62,37 +62,82 @@ categories:
         target: modules
         metadata:
           description: Ring acting on an abelian group
+      # Composite morphisms
+      - id: set-to-ring
+        name: add-multiplication∘add-operation
+        source: sets
+        target: rings
+        metadata:
+          description: Adding a group operation, then multiplication
+      - id: group-to-field
+        name: add-inverses∘add-multiplication
+        source: groups
+        target: fields
+        metadata:
+          description: Adding multiplication, then multiplicative inverses
+      - id: group-to-module
+        name: scalar-action∘add-multiplication
+        source: groups
+        target: modules
+        metadata:
+          description: Adding multiplication, then a ring action
+      - id: set-to-field
+        name: add-inverses∘add-multiplication∘add-operation
+        source: sets
+        target: fields
+        metadata:
+          description: Adding a group operation, multiplication, then multiplicative inverses
+      - id: set-to-module
+        name: scalar-action∘add-multiplication∘add-operation
+        source: sets
+        target: modules
+        metadata:
+          description: Adding a group operation, multiplication, then a ring action
       # Identity morphisms
       - id: id-sets
         name: id_sets
         source: sets
         target: sets
+        identity: true
         metadata:
           isIdentity: true
       - id: id-groups
         name: id_groups
         source: groups
         target: groups
+        identity: true
         metadata:
           isIdentity: true
       - id: id-rings
         name: id_rings
         source: rings
         target: rings
+        identity: true
         metadata:
           isIdentity: true
       - id: id-fields
         name: id_fields
         source: fields
         target: fields
+        identity: true
         metadata:
           isIdentity: true
       - id: id-modules
         name: id_modules
         source: modules
         target: modules
+        identity: true
         metadata:
           isIdentity: true
+    # Composition table (then∘first = result)
+    compositions:
+      - { first: set-to-group,  then: group-to-ring,   result: set-to-ring }
+      - { first: group-to-ring, then: ring-to-field,   result: group-to-field }
+      - { first: group-to-ring, then: ring-to-module,  result: group-to-module }
+      - { first: set-to-group,  then: group-to-field,  result: set-to-field }
+      - { first: set-to-ring,   then: ring-to-field,   result: set-to-field }
+      - { first: set-to-group,  then: group-to-module, result: set-to-module }
+      - { first: set-to-ring,   then: ring-to-module,  result: set-to-module }
 
   # Topology category
   - id: topology
@@ -130,18 +175,21 @@ categories:
         name: id_topo
         source: topological-spaces
         target: topological-spaces
+        identity: true
         metadata:
           isIdentity: true
       - id: id-metric
         name: id_metric
         source: metric-spaces
         target: metric-spaces
+        identity: true
         metadata:
           isIdentity: true
       - id: id-manifolds
         name: id_manifolds
         source: manifolds
         target: manifolds
+        identity: true
         metadata:
           isIdentity: true
 
@@ -162,6 +210,11 @@ functors:
       group-to-ring: id-sets
       ring-to-field: id-sets
       ring-to-module: id-sets
+      set-to-ring: id-sets
+      group-to-field: id-sets
+      group-to-module: id-sets
+      set-to-field: id-sets
+      set-to-module: id-sets
       id-sets: id-sets
       id-groups: id-sets
       id-rings: id-sets

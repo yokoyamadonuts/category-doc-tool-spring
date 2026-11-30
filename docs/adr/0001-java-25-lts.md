@@ -8,7 +8,7 @@
 
 ## 決定
 
-Java 25 LTS を使う。Gradle の toolchain と、実行のイメージ `eclipse-temurin:25-jre-alpine` で版をそろえる。
+Java 25 LTS を使う。Gradle の toolchain と、実行のイメージ `eclipse-temurin:25-jre` で版をそろえる。実行のイメージは、はじめ `eclipse-temurin:25-jre-alpine` だったが、`catdoc-verify` を動かすために glibc のものに変えた(0011)。
 
 ## 理由
 
