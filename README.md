@@ -122,7 +122,16 @@ flowchart LR
 
 ## テスト
 
-機能ごとに、外側のテストを先に書いて失敗を確かめ、その内側で単体テストを書いてから実装する、二重のテスト駆動で作りました。
+機能ごとに、外側のテストを先に書いて失敗を確かめ、その内側で単体テストを書いてから実装する、二重のテスト駆動で作りました。テストは4種類あります。
+
+| 種類 | 確かめること |
+|---|---|
+| 単体 | 決まった入力に対する出力。ドメイン、検証器の呼び出し、取り込み、保存、API、画面を、例を挙げて確かめる |
+| PBT | 乱数で作った入力でも成り立つ性質。jqwik(Java)と fast-check(画面) |
+| ミューテーション | 単体と PBT のテストが、コードの小さな書き換えに気づけるか。PIT(Java)と Stryker(画面) |
+| E2E | 取り込みから4つの画面までを、docker compose を相手に Playwright で通す。18本 |
+
+### 単体
 
 | 対象 | 方法 |
 |---|---|
@@ -131,15 +140,75 @@ flowchart LR
 | 取り込み、保存、API | 単体テストと、Testcontainers の MySQL 9.7 を相手にした HTTP の結合テスト。例のデータの検証の結果が `catdoc-verified/cases/*/expected.json` と同じかを確かめる |
 | 仕様との一致 | springdoc の出力と `openapi.yaml` の操作と成功時の状態コードを比べる |
 | 画面 | Vitest と Testing Library。グラフの配置は純粋な関数に分けて確かめる |
-| 全体 | Playwright で、取り込みから4つの画面までを通す |
 
 | 対象 | 必要なもの | コマンド |
 |---|---|---|
 | API とドメイン | Java 25、Docker、elan | `./gradlew build` |
 | 画面 | Node 26 | `cd web && npm ci && npm run lint && npm run typecheck && npm test` |
-| E2E | Node 26、起動した docker compose | `cd e2e && npm ci && npx playwright install chromium && npm test` |
 
-`:api:test` は先に `catdoc-verified/scripts/build-exe.sh` で `catdoc-verify` をビルドするので、手元で `./gradlew build` を流すには Lean のツールチェーンを入れる elan が要ります。Lean の版は `catdoc-verified/lean-toolchain` に従って elan が入れます。GitHub Actions では [.github/workflows/ci.yml](.github/workflows/ci.yml) で同じものを回します。
+`:api:test` は先に `catdoc-verified/scripts/build-exe.sh` で `catdoc-verify` をビルドするので、手元で `./gradlew build` を流すには Lean のツールチェーンを入れる elan が要ります。Lean の版は `catdoc-verified/lean-toolchain` に従って elan が入れます。
+
+### PBT
+
+- jqwik(`./gradlew build` に含まれる): 検証器の入力の JSON が、グラフの中身と順を保つこと。実物の `catdoc-verify` の結果が、グラフの順に並び、全体の `valid` が項目の `valid` の論理積になること。保存して読み戻すと、順も含めて元のグラフと同じになること。Testcontainers を使うものは 50 回、そのほかは 100 から 200 回
+- fast-check(`npm test` に含まれる): 検証の画面の要約の文(誤りと警告の数)、追跡の関手の連鎖、グラフの配置(文書ごとに1つの節点、恒等射でない射ごとに1本の辺、節点が重ならないこと)
+
+種は、CI では固定し、手元では毎回変えます。失敗したときは種が出力に出るので、同じ種で再現できます。
+
+```bash
+# Java。Gradle にそのまま環境変数を渡す
+JQWIK_SEED=20261130 ./gradlew :api:test --tests '*Properties'
+# 画面。整数で指定する(整数でない値は、気づかれないまま NaN になる)
+cd web && FC_SEED=20261130 npm test
+```
+
+CI は `JQWIK_SEED` と `FC_SEED` を、どちらも 20261130 に固定しています。ミューテーションの job も同じです。
+
+### ミューテーション
+
+コードを小さく書き換えた変異を作り、テストが落ちて気づけるか(kill)を見ます。スコアは、kill した変異(タイムアウトを含む)を、作った変異の数で割った値です。
+
+| 対象 | 道具 | スコア(2026-11-30) | 閾値 |
+|---|---|---|---|
+| domain(`dev.catdoc.domain.*`) | PIT 1.30.2 | 97%(71/73) | 95 |
+| api(`application`、`infrastructure.verifier`、`infrastructure.persistence`) | PIT 1.30.2 | 97%(204/210) | 96 |
+| web(`graph/layout.ts`、`traceability/chain.ts`、`verification/summary.ts`、`api/queryClient.ts`) | Stryker 10.1.1 | 100%(135/135)。ファイルごとに 79/79、21/21、14/14、21/21 | 99 |
+
+- 閾値の方針は「測ったスコアから、変異1つ分を引いた値」です。測った値のままだと、変異が1つ増えただけで落ちます。タイミングに頼るテスト(割り込みや、閉じない標準出力)もあり、遅い環境で1つ取りこぼすことがあるので、1つ分の余裕を持たせています。Stryker は種を固定すると結果が変わらないので、1つ引いた 99 にしました
+- 対象はどれも 80% を超えています。80% に届かない場所はありません
+- 1回にかかる時間は、手元の計測で、PIT が domain と api で合わせて約 180 秒(api が 2 分 42 秒、domain が 5 秒)、Stryker が約 1 分 21 秒です。CI で初めて回すときは、これに依存のダウンロードと、`catdoc-verify` の Lean のビルドが加わります
+
+kill できずに残している変異は、次の8つです。
+
+| 場所 | 数 | 理由 |
+|---|---|---|
+| domain の `TraversalService.allPaths` で、探せないときに `found` を返す行 | 1 | 等価な変異。その分岐では `found` は必ず空で、呼び出し側は返ったリストを変えない |
+| domain の `Validation.requireNonBlank` の戻り値 | 1 | 等価な変異。呼び出し側はどれも戻り値を使わない |
+| api の `CatdocVerifier.run` の割り込みと後始末の `finally`(カバーなしの6つ) | 6 | javac が `finally` をコピーするため、PIT が束ねられないコピーが残る。残りは、後始末の途中で別のスレッドが割り込むか、結果を返した直後に割り込みが届かないと通らず、決まった順で起こせない |
+
+実行のとき、次のことに気をつけてください。
+
+- PIT: `pitest` は Gradle のキャッシュが効くタスクです。入力が同じなら2回目は UP-TO-DATE になるので、測り直すには `--rerun-tasks` をつけるか、`build/reports/pitest` を消します。PIT の下で動く jqwik は、`JQWIK_SEED` がなければ乱数の種で回ります
+- Stryker: `inPlace: true` で、実際のソースに変異を書き込んで回し、終わると元に戻します。途中で止めると、変異を書いたままのソースが残るので、`git checkout -- web/src` で戻してください(TypeScript 7 には JS の API がなく、サンドボックスの複製が使えないためです)
+
+```bash
+./gradlew pitest                              # 報告は {domain,api}/build/reports/pitest/index.html
+cd web && npm ci && npm run test:mutation     # 報告は web/reports/mutation/index.html
+```
+
+CI では [.github/workflows/mutation.yml](.github/workflows/mutation.yml) が回します。push や PR では回さず、手で起動(`workflow_dispatch`)するか、毎週月曜の 03:00 UTC に回ります。報告は artifact(`pitest-reports`、`stryker-reports`)に上がります。
+
+### E2E
+
+取り込み、4つの画面、不正な YAML の 422、存在しない ID の 404、一覧が空のとき、恒等射や合成の欠け、検証の API が 500 を返したときの画面、`examples/math-docs` の取り込みを確かめます。
+
+| 必要なもの | コマンド |
+|---|---|
+| Node 26、起動した docker compose | `cd e2e && npm ci && npx playwright install chromium && npm test` |
+
+### CI
+
+GitHub Actions の [.github/workflows/ci.yml](.github/workflows/ci.yml) が、push と PR で `./gradlew build`、画面のテスト、E2E を回します。
 
 画面の型は `cd web && npm run gen:api` で、README の画像は `cd e2e && npm run screenshots` で作り直せます。
 

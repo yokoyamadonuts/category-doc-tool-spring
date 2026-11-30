@@ -28,10 +28,16 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Build catdoc-verify
         run: catdoc-verified/scripts/build-exe.sh
+      # jqwik の種を固定する。落ちたときの種は出力に出るので、手元では JQWIK_SEED=<種> で再現できる
       - run: ./gradlew build
+        env:
+          JQWIK_SEED: '20261130'
 
   web:
     runs-on: ubuntu-24.04
+    # fast-check の種を固定する。整数でなければならない
+    env:
+      FC_SEED: '20261130'
     defaults:
       run:
         working-directory: web

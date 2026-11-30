@@ -139,10 +139,13 @@ api の `CatdocVerifier` は、呼ぶたびに `catdoc-verify` を起動し、�
 | 仕様との一致 | springdoc の出力と `openapi.yaml` を比べる |
 | 層の依存 | ArchUnit |
 | 画面 | Vitest と Testing Library |
+| PBT | jqwik(検証器の入力、検証の結果、保存)と fast-check(画面の純粋な関数)。CI では種を固定する |
+| ミューテーション | PIT(domain と api)と Stryker(画面の純粋な関数)。閾値は測ったスコアから変異1つ分を引く。CI では週に1回と手動で回す。結果は README |
 
 ## CI と依存の更新
 
 - GitHub Actions で、バックエンド、画面、仕様の一致、E2E を回す。`.github/workflows/ci.yml`
+- ミューテーションテストは時間がかかるので、push や PR では回さず、別の workflow で週に1回と手動に回す。`.github/workflows/mutation.yml`
 - 依存の更新は Renovate で行い、公開から日の浅い版を入れない待ち期間を置く
 
 ## 判断の記録

@@ -1,0 +1,69 @@
+name: mutation
+
+# ミューテーションテストは時間がかかるので、push や PR では回さない。
+# 手で起動するか、週に1回(月曜 03:00 UTC)だけ回す。
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+env:
+  # PBT の種を固定して、同じ入力なら同じ結果になるようにする。整数でなければならない
+  JQWIK_SEED: '20261130'
+  FC_SEED: '20261130'
+
+jobs:
+  # domain と api の PIT。api は ci.yml の build と同じく、Lean のツールチェーンと Docker(Testcontainers)が要る。
+  pitest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build catdoc-verify
+        run: catdoc-verified/scripts/build-exe.sh
+      - run: ./gradlew pitest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pitest-reports
+          path: |
+            domain/build/reports/pitest
+            api/build/reports/pitest
+          if-no-files-found: warn
+
+  # 画面の Stryker。
+  stryker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run test:mutation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stryker-reports
+          path: web/reports/mutation
+          if-no-files-found: warn
