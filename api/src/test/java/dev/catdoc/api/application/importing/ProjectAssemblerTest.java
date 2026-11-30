@@ -131,6 +131,21 @@ class ProjectAssemblerTest {
     }
 
     @Test
+    void 名前だけが欠けた射や関手や自然変換も誤りにする() {
+        var definition = project(
+                List.of(category("c", List.of(object("a")),
+                        List.of(new MorphismDefinition("f", null, "a", "a", null, Map.of())))),
+                List.of(new FunctorDefinition("F", " ", "c", "c", Map.of(), Map.of())),
+                List.of(new NaturalTransformationDefinition("eta", "", "F", "F", Map.of())),
+                List.of());
+
+        assertThat(rejected(definition)).containsExactly(
+                "categories[0].morphisms[0]: 'name' is required",
+                "functors[0]: 'name' is required",
+                "naturalTransformations[0]: 'name' is required");
+    }
+
+    @Test
     void IDの重複を拒む() {
         var definition = project(
                 List.of(
@@ -159,6 +174,30 @@ class ProjectAssemblerTest {
                 "Functor 'F' refers to unknown source category 'x'",
                 "Functor 'F' refers to unknown target category 'y'",
                 "Natural transformation 'eta' refers to unknown target functor 'G'");
+    }
+
+    @Test
+    void 自然変換のIDの重複を拒む() {
+        var definition = project(
+                List.of(category("c", List.of(), List.of())),
+                List.of(new FunctorDefinition("F", "F", "c", "c", Map.of(), Map.of())),
+                List.of(new NaturalTransformationDefinition("eta", "η", "F", "F", Map.of()),
+                        new NaturalTransformationDefinition("eta", "η", "F", "F", Map.of())),
+                List.of());
+
+        assertThat(rejected(definition)).containsExactly("Duplicate natural transformation id 'eta'");
+    }
+
+    @Test
+    void 自然変換の元の関手が存在しなければ拒む() {
+        var definition = project(
+                List.of(category("c", List.of(), List.of())),
+                List.of(new FunctorDefinition("F", "F", "c", "c", Map.of(), Map.of())),
+                List.of(new NaturalTransformationDefinition("eta", "η", "G", "F", Map.of())),
+                List.of());
+
+        assertThat(rejected(definition)).containsExactly(
+                "Natural transformation 'eta' refers to unknown source functor 'G'");
     }
 
     @Test

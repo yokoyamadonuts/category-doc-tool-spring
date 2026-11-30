@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import dev.catdoc.api.application.ProjectGraph;
 import dev.catdoc.api.application.VerificationReport;
 import dev.catdoc.api.application.VerificationReport.Entry;
@@ -25,9 +29,13 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
 
 class CatdocVerifierTest {
@@ -45,6 +53,30 @@ class CatdocVerifierTest {
     /** Gradle はテストを api のディレクトリで動かす。資源の複写では実行の権限が落ちうるので、元の場所を使う。 */
     private static CatdocVerifier fake(String script, Duration timeout) {
         return verifier(Path.of("src/test/resources/fake-verifier", script).toAbsolutePath(), timeout);
+    }
+
+    private final Logger logger = (Logger) LoggerFactory.getLogger(CatdocVerifier.class);
+    private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+
+    @BeforeEach
+    void ログを集める() {
+        logs.start();
+        logger.addAppender(logs);
+    }
+
+    @AfterEach
+    void ログを集めるのをやめる() {
+        logger.detachAppender(logs);
+    }
+
+    private List<String> warnings() {
+        return logs.list.stream().filter(e -> e.getLevel() == Level.WARN).map(ILoggingEvent::getFormattedMessage)
+                .toList();
+    }
+
+    /** 呼んだ間に現れ、まだ生きている子孫。 */
+    private static Set<ProcessHandle> remainingSince(Set<ProcessHandle> before) {
+        return ProcessHandle.current().descendants().filter(h -> !before.contains(h)).collect(Collectors.toSet());
     }
 
     private static ProjectGraph graphOf(Category... categories) {
@@ -185,6 +217,76 @@ class CatdocVerifierTest {
         assertThatThrownBy(() -> fake("crash.sh", Duration.ofSeconds(10)).verify(graphOf()))
                 .isInstanceOf(VerifierFailedException.class)
                 .hasMessage("catdoc-verify exited with code 3");
+    }
+
+    @Test
+    void 標準エラーに書いたことは警告としてログに残す() {
+        assertThatThrownBy(() -> fake("crash.sh", Duration.ofSeconds(10)).verify(graphOf()))
+                .isInstanceOf(VerifierFailedException.class);
+
+        assertThat(warnings()).containsExactly("catdoc-verify wrote to standard error: boom");
+    }
+
+    @Test
+    void 結果を返したときも標準エラーに書いたことは警告としてログに残す() {
+        var report = fake("warn.sh", Duration.ofSeconds(10)).verify(graphOf());
+
+        assertThat(report).isEqualTo(new VerificationReport(true, List.of(), List.of(), List.of()));
+        assertThat(warnings()).containsExactly("catdoc-verify wrote to standard error: note");
+    }
+
+    @Test
+    void 標準エラーが空なら警告を残さない() {
+        real().verify(graphOf(new Category("c", "C", objects("a"), List.of(Morphism.identity("a")))));
+
+        assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void 割り込まれたら失敗し_割り込みの印を残し_プロセスを残さない() throws Exception {
+        var before = ProcessHandle.current().descendants().collect(Collectors.toSet());
+        var verifier = fake("hang.sh", Duration.ofSeconds(30));
+        var thrown = new AtomicReference<Throwable>();
+        var stillInterrupted = new AtomicBoolean();
+
+        var caller = Thread.ofPlatform().unstarted(() -> {
+            try {
+                verifier.verify(graphOf());
+            } catch (Throwable e) {
+                thrown.set(e);
+            }
+            stillInterrupted.set(Thread.currentThread().isInterrupted());
+        });
+        // 検証器の子の sleep が動き出すのを待ってから割り込む。早すぎても、待ちに入ったところで割り込まれる
+        caller.start();
+        Thread.sleep(500);
+        caller.interrupt();
+        caller.join(Duration.ofSeconds(20));
+
+        assertThat(caller.isAlive()).isFalse();
+        assertThat(thrown.get()).isInstanceOf(VerifierFailedException.class)
+                .hasMessage("catdoc-verify was interrupted")
+                .hasCauseInstanceOf(InterruptedException.class);
+        assertThat(stillInterrupted).isTrue();
+        assertThat(remainingSince(before)).isEmpty();
+        assertThat(warnings()).noneMatch(w -> w.startsWith("Gave up"));
+    }
+
+    @Test
+    void 終わっても標準出力が閉じなければタイムアウトで失敗し_後始末では閉じるのを待って標準エラーを残す() {
+        assertThatThrownBy(() -> fake("linger.sh", Duration.ofSeconds(1)).verify(graphOf()))
+                .isInstanceOf(VerifierFailedException.class)
+                .hasMessage("catdoc-verify timed out after 1s");
+
+        assertThat(warnings()).containsExactly("catdoc-verify wrote to standard error: late");
+    }
+
+    @Test
+    void 結果の形でなければ失敗し_理由は原因に持つ() {
+        assertThatThrownBy(() -> fake("incomplete.sh", Duration.ofSeconds(10)).verify(graphOf()))
+                .isInstanceOf(VerifierFailedException.class)
+                .hasMessage("catdoc-verify wrote output that is not a verification report")
+                .cause().isInstanceOf(IllegalStateException.class).hasMessage("'categories' is not an array");
     }
 
     @Test

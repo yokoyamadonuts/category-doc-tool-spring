@@ -2,6 +2,7 @@ plugins {
 	java
 	id("org.springframework.boot") version "4.1.2"
 	id("io.spring.dependency-management") version "1.1.7"
+	id("info.solidsoft.pitest") version "1.19.0"
 }
 
 group = "dev.catdoc"
@@ -73,4 +74,38 @@ tasks.withType<Test> {
 	System.getenv("JQWIK_SEED")?.let { systemProperty("catdoc.pbt.seed", it) }
 	// 失敗した試行の記録は、作業の木を汚さないよう build の下に置く
 	systemProperty("jqwik.database", layout.buildDirectory.file("jqwik-database").get().asFile.absolutePath)
+}
+
+// ミューテーションテスト。時間がかかるので build には入れず、./gradlew pitest で回す。
+// 変異を入れたクラスでテストを回す JVM(minion)にも、Test と同じシステムプロパティを渡す
+pitest {
+	pitestVersion = "1.30.2"
+	junit5PluginVersion = "1.2.3"
+	targetClasses = setOf(
+		"dev.catdoc.api.application.*",
+		"dev.catdoc.api.infrastructure.verifier.*",
+		"dev.catdoc.api.infrastructure.persistence.*",
+	)
+	// アプリケーションの層は web の結合テストからも通るので、テストは api のすべてから選ぶ
+	targetTests = setOf("dev.catdoc.api.*")
+	threads = 4
+	// 時間切れの後に作り直した minion は、Spring の文脈と MySQL のコンテナを起動し直す。その分を待たないと、殺せる変異まで時間切れになる
+	timeoutConstInMillis = 20000
+	outputFormats = setOf("HTML", "XML")
+	timestampedReports = false
+	// 測ったスコアを整数に切り下げた値。これを下回ると pitest が失敗する
+	mutationThreshold = 97
+	// プラグインが足す JUnit Platform の launcher は 1.x で、JUnit 6 のエンジンと合わない。テストの実行時の 6.x を使う
+	addJUnitPlatformLauncher = false
+	jvmArgs = listOfNotNull(
+		"-Dcatdoc.verifier.path=${verifierExe.absolutePath}",
+		"-Dopenapi.spec=${rootProject.file("openapi/openapi.yaml").absolutePath}",
+		"-Dexamples.dir=${rootProject.file("examples").absolutePath}",
+		"-Djqwik.database=${layout.buildDirectory.file("jqwik-database-pitest").get().asFile.absolutePath}",
+		System.getenv("JQWIK_SEED")?.let { "-Dcatdoc.pbt.seed=$it" },
+	)
+}
+
+tasks.named("pitest") {
+	dependsOn(buildVerifier)
 }

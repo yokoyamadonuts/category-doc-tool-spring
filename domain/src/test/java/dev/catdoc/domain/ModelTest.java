@@ -66,6 +66,11 @@ class ModelTest {
         }
 
         @Test
+        void 本文はそのまま持つ() {
+            assertThat(new CategoryObject("a", "A", "d", Map.of(), "本文").content()).isEqualTo("本文");
+        }
+
+        @Test
         void 本文とメタデータは省略できる() {
             var object = CategoryObject.of("a", "A", "d");
 
@@ -141,6 +146,7 @@ class ModelTest {
         void 始点や終点で射を絞り込める() {
             assertThat(category.morphismsFrom("A")).extracting(Morphism::id).containsExactly("f", "h");
             assertThat(category.morphismsTo("B")).extracting(Morphism::id).containsExactly("f", "h", "id-B");
+            assertThat(category.morphismsTo("A")).isEmpty();
             assertThat(category.morphismsFrom("Z")).isEmpty();
         }
 
