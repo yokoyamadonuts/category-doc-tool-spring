@@ -140,7 +140,7 @@ api の `CatdocVerifier` は、呼ぶたびに `catdoc-verify` を起動し、�
 | 層の依存 | ArchUnit |
 | 画面 | Vitest と Testing Library |
 | PBT | jqwik(検証器の入力、検証の結果、保存)と fast-check(画面の純粋な関数)。CI では種を固定する |
-| ミューテーション | PIT(domain と api)と Stryker(画面の純粋な関数)。閾値は測ったスコアから変異1つ分を引く。CI では週に1回と手動で回す。結果は README |
+| ミューテーション | PIT(domain と api)と Stryker(画面の純粋な関数)。閾値は測ったスコアから変異1つ分を引く(PIT は四捨五入した整数で比べる)。CI では週に1回と手動で回す。結果は README |
 
 ## CI と依存の更新
 

@@ -170,11 +170,11 @@ CI は `JQWIK_SEED` と `FC_SEED` を、どちらも 20261130 に固定してい
 
 | 対象 | 道具 | スコア(2026-11-30) | 閾値 |
 |---|---|---|---|
-| domain(`dev.catdoc.domain.*`) | PIT 1.30.2 | 97%(71/73) | 95 |
-| api(`application`、`infrastructure.verifier`、`infrastructure.persistence`) | PIT 1.30.2 | 97%(204/210) | 96 |
+| domain(`dev.catdoc.domain.*`) | PIT 1.30.2 | 97%(71/73) | 96 |
+| api(`application`、`infrastructure.verifier`、`infrastructure.persistence`) | PIT 1.30.2 | 97%(204/210) | 97 |
 | web(`graph/layout.ts`、`traceability/chain.ts`、`verification/summary.ts`、`api/queryClient.ts`) | Stryker 10.1.1 | 100%(135/135)。ファイルごとに 79/79、21/21、14/14、21/21 | 99 |
 
-- 閾値の方針は「測ったスコアから、変異1つ分を引いた値」です。測った値のままだと、変異が1つ増えただけで落ちます。タイミングに頼るテスト(割り込みや、閉じない標準出力)もあり、遅い環境で1つ取りこぼすことがあるので、1つ分の余裕を持たせています。Stryker は種を固定すると結果が変わらないので、1つ引いた 99 にしました
+- 閾値の方針は「測ったスコアから、変異1つ分を引いた値」です。測った値のままだと、変異が1つ増えただけで落ちます。タイミングに頼るテスト(割り込みや、閉じない標準出力)もあり、遅い環境で1つ取りこぼすことがあるので、1つ分の余裕を持たせています。PIT はスコアを四捨五入して整数にしてから閾値と比べるので、閾値は整数です。domain は 70/73(95.9%、四捨五入で 96)なら通り、69/73(94.5%、95)なら落ちます。api は 203/210(96.7%、97)なら通り、202/210(96.2%、96)なら落ちます。Stryker は種を固定すると結果が変わらないので、1つ引いた 99 にしました
 - 対象はどれも 80% を超えています。80% に届かない場所はありません
 - 1回にかかる時間は、手元の計測で、PIT が domain と api で合わせて約 180 秒(api が 2 分 42 秒、domain が 5 秒)、Stryker が約 1 分 21 秒です。CI で初めて回すときは、これに依存のダウンロードと、`catdoc-verify` の Lean のビルドが加わります
 
@@ -188,7 +188,7 @@ kill できずに残している変異は、次の8つです。
 
 実行のとき、次のことに気をつけてください。
 
-- PIT: `pitest` は Gradle のキャッシュが効くタスクです。入力が同じなら2回目は UP-TO-DATE になるので、測り直すには `--rerun-tasks` をつけるか、`build/reports/pitest` を消します。PIT の下で動く jqwik は、`JQWIK_SEED` がなければ乱数の種で回ります
+- PIT: `pitest` は Gradle のキャッシュが効くタスクです。入力が同じなら2回目は UP-TO-DATE になるので、測り直すには `--rerun`(`./gradlew pitest --rerun`)をつけるか、`build/reports/pitest` を消します。PIT の下で動く jqwik は、`JQWIK_SEED` がなければ乱数の種で回ります
 - Stryker: `inPlace: true` で、実際のソースに変異を書き込んで回し、終わると元に戻します。途中で止めると、変異を書いたままのソースが残るので、`git checkout -- web/src` で戻してください(TypeScript 7 には JS の API がなく、サンドボックスの複製が使えないためです)
 
 ```bash
@@ -196,7 +196,7 @@ kill できずに残している変異は、次の8つです。
 cd web && npm ci && npm run test:mutation     # 報告は web/reports/mutation/index.html
 ```
 
-CI では [.github/workflows/mutation.yml](.github/workflows/mutation.yml) が回します。push や PR では回さず、手で起動(`workflow_dispatch`)するか、毎週月曜の 03:00 UTC に回ります。報告は artifact(`pitest-reports`、`stryker-reports`)に上がります。
+CI では [.github/workflows/mutation.yml](.github/workflows/mutation.yml) が回します。push や PR では回さず、手で起動(`workflow_dispatch`)するか、毎週月曜の 03:00 UTC に回ります。PIT は `--continue` をつけて回すので、domain と api のどちらかが閾値を割っても、もう一方の報告は作られます。報告は artifact(`pitest-reports`、`stryker-reports`)に上がり、PIT の報告は `domain/build/reports/pitest` と `api/build/reports/pitest` にモジュールごとに分かれて入ります。
 
 ### E2E
 
@@ -208,7 +208,7 @@ CI では [.github/workflows/mutation.yml](.github/workflows/mutation.yml) が�
 
 ### CI
 
-GitHub Actions の [.github/workflows/ci.yml](.github/workflows/ci.yml) が、push と PR で `./gradlew build`、画面のテスト、E2E を回します。
+GitHub Actions の [.github/workflows/ci.yml](.github/workflows/ci.yml) が、main への push と PR で `./gradlew build`、画面のテスト、E2E を回します。
 
 画面の型は `cd web && npm run gen:api` で、README の画像は `cd e2e && npm run screenshots` で作り直せます。
 

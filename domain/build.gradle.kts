@@ -32,8 +32,8 @@ pitest {
     threads = 4
     outputFormats = setOf("HTML", "XML")
     timestampedReports = false
-    // 測ったスコアから変異1つ分の余裕を引いた値(方針は README の「テスト」)。これを下回ると pitest が失敗する
-    mutationThreshold = 95
+    // 測ったスコアから変異1つ分の余裕を引いた値(方針は README の「テスト」)。PIT はスコアを四捨五入して整数にしてから比べるので、整数で指定する。これを下回ると pitest が失敗する
+    mutationThreshold = 96
     // api と同じく、プラグインに launcher を足させず、テストの実行時の launcher(JUnit 6)を使う
     addJUnitPlatformLauncher = false
 }

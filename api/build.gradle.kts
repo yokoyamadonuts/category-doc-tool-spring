@@ -93,8 +93,8 @@ pitest {
 	timeoutConstInMillis = 20000
 	outputFormats = setOf("HTML", "XML")
 	timestampedReports = false
-	// 測ったスコアから変異1つ分の余裕を引いた値(方針は README の「テスト」)。これを下回ると pitest が失敗する
-	mutationThreshold = 96
+	// 測ったスコアから変異1つ分の余裕を引いた値(方針は README の「テスト」)。PIT はスコアを四捨五入して整数にしてから比べるので、整数で指定する。これを下回ると pitest が失敗する
+	mutationThreshold = 97
 	// プラグインが足す JUnit Platform の launcher は 1.x で、JUnit 6 のエンジンと合わない。テストの実行時の 6.x を使う
 	addJUnitPlatformLauncher = false
 	jvmArgs = listOfNotNull(
