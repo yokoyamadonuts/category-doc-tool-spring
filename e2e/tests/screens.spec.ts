@@ -43,6 +43,31 @@ test.describe('dev-project の画面', () => {
     await expect(page.getByRole('region', { name: '関手' }).getByRole('listitem')).toHaveCount(4)
   })
 
+  test('検証が失敗したとき、読み込めなかったことを出す', async ({ page }) => {
+    // 既定の構成では検証器を失敗させられないので、応答を 500 の Problem Details に差し替える。
+    // 画面は 5xx を再試行するので、すべての要求を差し替え、再試行の間を待つ。
+    let attempts = 0
+    await page.route('**/api/projects/*/verification', async (route) => {
+      attempts += 1
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Verification failed',
+          status: 500,
+          detail: 'The verifier exited with status 1',
+        }),
+      })
+    })
+
+    await page.goto(`${location.replace('/api', '')}/verification`)
+
+    await expect(page.getByRole('alert')).toHaveText('検証の結果を読み込めませんでした', { timeout: 20_000 })
+    expect(attempts).toBeGreaterThan(1)
+    await expect(page.getByText('すべての検証を通りました')).toBeHidden()
+  })
+
   test('経路を探す', async ({ page }) => {
     await page.goto(`${location.replace('/api', '')}/paths`)
 
@@ -155,6 +180,22 @@ categories:
 
     await expect(page.getByText('誤りが 1 件あります')).toBeVisible()
     await expect(page.getByText('Missing composition: g∘f (a → c)')).toBeVisible()
+  } finally {
+    await request.delete(location)
+  }
+})
+
+test('math-docs を取り込むと、検証の画面ですべて正しいと出る', async ({ page, request }) => {
+  const response = await importZip(request, zipExample('math-docs'), 'math-docs')
+  expect(response.status()).toBe(201)
+  const location = response.headers()['location']
+
+  try {
+    await page.goto(`${location.replace('/api', '')}/verification`)
+
+    await expect(page.getByText('すべての検証を通りました')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'カテゴリ' }).getByRole('listitem')).toHaveCount(2)
+    await expect(page.getByRole('region', { name: '関手' }).getByRole('listitem')).toHaveCount(1)
   } finally {
     await request.delete(location)
   }
