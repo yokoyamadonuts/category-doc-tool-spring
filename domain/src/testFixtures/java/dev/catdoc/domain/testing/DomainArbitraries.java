@@ -21,7 +21,7 @@ import net.jqwik.api.Tuple;
  */
 public final class DomainArbitraries {
 
-    /** i と d と f と m と c と o を含めない。恒等射の "id-" や、この生成器が付ける射の "m"、カテゴリの "c"、文書の "o" で始まる ID と、ランダムな ID が重ならない。 */
+    /** i と d と f と m と c を含めない。恒等射の "id-"、この生成器が付ける射の "m"、カテゴリの "c"、関手の "f" で始まる ID と、ランダムな ID が重ならない。 */
     public static final String ID_CHARS = "abxyAB01-_要件仕様∘→η";
 
     private static final int MAX_PATH_OBJECTS = 7;
@@ -50,20 +50,24 @@ public final class DomainArbitraries {
      * 文書 1 から 7 個、射 0 から 14 本のカテゴリと、そこでの from と to。射の ID はカテゴリの中で一意。
      * 射の端は多くは文書を指し、ときどき一覧にない ID を指す。恒等射の印は、自己射にもそうでない射にも付きうる。
      * ときどき、既にある射と同じ端の射(平行な射)を1本足す。
-     * from と to は、多くは文書の ID、ときどき同じ ID、ときどき一覧にない ID。
+     * from は、多くは文書の ID、ときどき一覧にない ID。to は、多くは from と別の文書の ID、ときどき from と同じ ID、ときどき一覧にない ID。
      */
     public static Arbitrary<PathQuery> pathQueries() {
         return objectIds(1, MAX_PATH_OBJECTS).flatMap(objectIds -> {
             var missing = missingId(objectIds);
-            var reference = Arbitraries.frequencyOf(Tuple.of(9, Arbitraries.of(objectIds)), Tuple.of(1, missing))
+            var reference = Arbitraries.frequencyOf(Tuple.of(19, Arbitraries.of(objectIds)), Tuple.of(1, missing))
                     .edgeCases(c -> c.none());
-            var endpoint = Arbitraries.frequencyOf(Tuple.of(19, Arbitraries.of(objectIds)), Tuple.of(1, missing))
+            var endpoint = Arbitraries.frequencyOf(Tuple.of(39, Arbitraries.of(objectIds)), Tuple.of(1, missing))
                     .edgeCases(c -> c.none());
             return edges(endpoint).flatMap(edges -> {
                 var category = pathCategory(objectIds, edges);
-                return reference.flatMap(from -> Arbitraries
-                        .frequencyOf(Tuple.of(7, reference), Tuple.of(1, Arbitraries.just(from)))
-                        .map(to -> new PathQuery(category, from, to)));
+                return reference.flatMap(from -> {
+                    // to は from と別の文書を選ぶ。文書が少ないと偶然同じになりすぎて、届く組が減る
+                    var others = objectIds.stream().filter(id -> !id.equals(from)).toList();
+                    var other = others.isEmpty() ? missing : Arbitraries.of(others);
+                    return Arbitraries.frequencyOf(Tuple.of(28, other), Tuple.of(1, missing),
+                            Tuple.of(1, Arbitraries.just(from))).map(to -> new PathQuery(category, from, to));
+                });
             });
         });
     }
@@ -135,7 +139,7 @@ public final class DomainArbitraries {
     }
 
     /** 元の文書の一部だけを、多くは先の文書に、ときどき先にない ID に移す。 */
-    private static Arbitrary<java.util.Map<String, String>> objectMapping(List<String> sources, List<String> targets) {
+    private static Arbitrary<Map<String, String>> objectMapping(List<String> sources, List<String> targets) {
         var target = targets.isEmpty() ? ids()
                 : Arbitraries.frequencyOf(Tuple.of(4, Arbitraries.of(targets)), Tuple.of(1, missingId(targets)));
         if (sources.isEmpty()) {
@@ -175,15 +179,19 @@ public final class DomainArbitraries {
     }
 
     private static Arbitrary<List<Edge>> edges(Arbitrary<String> reference) {
-        var edge = Combinators.combine(reference, reference, Arbitraries.of(true, false)).as(Edge::new);
-        return edge.list().ofMaxSize(MAX_PATH_MORPHISMS).flatMap(edges -> {
+        // 印は少なめにして、届く組が減りすぎないようにする。本数は一様に選ぶ(リストの既定の分布は少ない方に偏る)
+        var flag = Arbitraries.frequencyOf(Tuple.of(1, Arbitraries.just(true)),
+                Tuple.of(4, Arbitraries.just(false)));
+        var edge = Combinators.combine(reference, reference, flag).as(Edge::new);
+        var count = Arbitraries.integers().between(0, MAX_PATH_MORPHISMS).edgeCases(c -> c.none());
+        return count.flatMap(n -> edge.list().ofSize(n)).flatMap(edges -> {
             if (edges.isEmpty() || edges.size() == MAX_PATH_MORPHISMS) {
                 return Arbitraries.just(edges);
             }
             // -1 は足さない。足すときは、既にある射と同じ端で、印だけ変わりうる射を足す
             var parallel = Arbitraries.frequencyOf(Tuple.of(2, Arbitraries.just(-1)),
                     Tuple.of(1, Arbitraries.integers().between(0, edges.size() - 1)));
-            return Combinators.combine(parallel, Arbitraries.of(true, false)).as((i, identity) -> {
+            return Combinators.combine(parallel, flag).as((i, identity) -> {
                 if (i < 0) {
                     return edges;
                 }
