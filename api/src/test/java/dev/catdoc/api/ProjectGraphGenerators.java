@@ -25,7 +25,8 @@ import java.util.function.Function;
  * ID には ASCII と日本語と ∘ → η を混ぜる。射には恒等射の印のあるものとないもの、自己射を含め、
  * 合成の表には重複した行や、ない射を指す行を含める。関手の対応と自然変換の成分も、ない対象や射を指しうる。
  * ランダムなものはほとんど正しくないので、正しいもの(順序の鎖のカテゴリ、恒等関手、恒等の自然変換)も混ぜる。
- * 個数は、どの層も「0 か 1 個」を半分ほど、残りを上限までの一様で選ぶ。
+ * 個数は、カテゴリ・対象・射などのリストでは「0 か 1 個」を半分ほど、残りを上限までの一様で選ぶ。
+ * 写像やメタデータの大きさだけは、Gen.maps の一様な大きさに任せる。
  * 一様だけだと大きなグラフばかりになって、小さなグラフの場合が薄くなるため。
  */
 public final class ProjectGraphGenerators {
@@ -211,7 +212,7 @@ public final class ProjectGraphGenerators {
         return Gen.maps(ids(), value, 0, 2);
     }
 
-    /** 0 から max までの個数。0 か 1 を半分ほど、残りを 2 から max までの一様で選ぶ。 */
+    /** 0 から max までの個数。0 か 1 を半分ほど、残りを 0 から max までの一様で選ぶ。 */
     private static Gen<Integer> size(int max) {
         return frequency(weighted(1, Gen.integers(0, Math.min(1, max))), weighted(1, Gen.integers(0, max)));
     }
