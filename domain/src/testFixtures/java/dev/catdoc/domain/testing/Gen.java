@@ -13,7 +13,7 @@ import java.util.function.Predicate;
 /**
  * PBT の生成器。乱数から値を1つ作る関数。
  * 同じ状態の乱数からは同じ値を作る(乱数のほかの状態を持たない)ので、種が同じなら入力の列も同じになる。
- * 分布は一様で、jqwik のような端の値の偏りはない。リストや文字列の長さも範囲の中から一様に選ぶ。
+ * 分布は一様で、端の値の偏りはない。リストや文字列の長さも範囲の中から一様に選ぶ。
  *
  * <p>いくつかの生成器を組み合わせるときは、ラムダで書く。
  * {@code Gen<Edge> edge = r -> new Edge(source.generate(r), target.generate(r), flag.generate(r));}

@@ -12,7 +12,7 @@ permissions:
 
 env:
   # PBT の種を固定して、同じ入力なら同じ結果になるようにする。整数でなければならない
-  JQWIK_SEED: '20261130'
+  PBT_SEED: '20261130'
   FC_SEED: '20261130'
 
 jobs:

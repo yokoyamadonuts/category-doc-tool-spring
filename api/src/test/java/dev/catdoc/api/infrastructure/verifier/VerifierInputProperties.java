@@ -2,20 +2,18 @@ package dev.catdoc.api.infrastructure.verifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.catdoc.api.ProjectGraphArbitraries;
+import dev.catdoc.api.ProjectGraphGenerators;
 import dev.catdoc.api.application.ProjectGraph;
 import dev.catdoc.domain.Category;
 import dev.catdoc.domain.CategoryObject;
 import dev.catdoc.domain.Functor;
 import dev.catdoc.domain.NaturalTransformation;
+import dev.catdoc.domain.testing.Pbt;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import net.jqwik.api.Arbitrary;
-import net.jqwik.api.ForAll;
-import net.jqwik.api.Property;
-import net.jqwik.api.Provide;
+import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -50,19 +48,18 @@ class VerifierInputProperties {
             List<NaturalTransformationShape> naturalTransformations) {
     }
 
-    @Provide
-    Arbitrary<ProjectGraph> graphs() {
-        return ProjectGraphArbitraries.graphsWithDuplicateIds();
-    }
+    @Test
+    void JSONに書いて読み戻すとグラフの中身が順も含めて残る() {
+        Pbt.forAll("JSONに書いて読み戻すとグラフの中身が順も含めて残る", 200, ProjectGraphGenerators.graphsWithDuplicateIds(),
+                graph -> {
+                    var written = JSON.writeValueAsString(VerifierInput.from(graph));
 
-    @Property(tries = 200)
-    void JSONに書いて読み戻すとグラフの中身が順も含めて残る(@ForAll("graphs") ProjectGraph graph) {
-        var written = JSON.writeValueAsString(VerifierInput.from(graph));
+                    var tree = JSON.readTree(written);
 
-        var tree = JSON.readTree(written);
-
-        assertThat(tree.propertyNames()).containsExactly("categories", "functors", "naturalTransformations");
-        assertThat(fromJson(tree)).isEqualTo(fromGraph(graph));
+                    assertThat(tree.propertyNames()).containsExactly("categories", "functors",
+                            "naturalTransformations");
+                    assertThat(fromJson(tree)).isEqualTo(fromGraph(graph));
+                });
     }
 
     // ---- グラフの側 ----

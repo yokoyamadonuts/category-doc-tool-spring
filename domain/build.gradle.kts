@@ -15,7 +15,6 @@ repositories {
 }
 
 dependencies {
-    testFixturesApi("net.jqwik:jqwik:1.10.2")
     testImplementation(platform("org.junit:junit-bom:6.0.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("org.assertj:assertj-core:3.27.7")
@@ -25,10 +24,7 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     // PBT の種。PBT_SEED があればその種で回し(CI)、なければ乱数の種で回す(手元)。失敗したときの種は出力に出る
-    // jqwik を外すまでは、CI が渡す JQWIK_SEED も読む
-    (System.getenv("PBT_SEED") ?: System.getenv("JQWIK_SEED"))?.let { systemProperty("catdoc.pbt.seed", it) }
-    // 失敗した試行の記録は、作業の木を汚さないよう build の下に置く
-    systemProperty("jqwik.database", layout.buildDirectory.file("jqwik-database").get().asFile.absolutePath)
+    System.getenv("PBT_SEED")?.let { systemProperty("catdoc.pbt.seed", it) }
 }
 
 // ミューテーションテスト。時間がかかるので build には入れず、./gradlew pitest で回す
@@ -43,4 +39,6 @@ pitest {
     mutationThreshold = 96
     // api と同じく、プラグインに launcher を足させず、テストの実行時の launcher(JUnit 6)を使う
     addJUnitPlatformLauncher = false
+    // 変異を入れたクラスでテストを回す JVM(minion)にも、テストと同じ PBT の種を渡す
+    jvmArgs = listOfNotNull(System.getenv("PBT_SEED")?.let { "-Dcatdoc.pbt.seed=$it" })
 }

@@ -37,6 +37,11 @@ public final class DomainGenerators {
         return Gen.strings(ID_CHARS, 1, 4);
     }
 
+    /** 空白だけでない名前。 */
+    public static Gen<String> names() {
+        return Gen.strings(ID_CHARS + " ", 1, 8).filter(s -> !s.isBlank());
+    }
+
     /** 経路を探す問い。category の中で from から to への経路を探す。 */
     public record PathQuery(Category category, String from, String to) {
     }
