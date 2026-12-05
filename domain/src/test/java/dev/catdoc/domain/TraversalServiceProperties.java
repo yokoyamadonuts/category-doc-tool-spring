@@ -130,6 +130,16 @@ class TraversalServiceProperties {
             c.check(true).percentage(p -> p >= 20);
             c.check(false).percentage(p -> p >= 20);
         });
+        var kind = !objectIds(q.category()).contains(q.from()) ? "from が文書でない"
+                : !objectIds(q.category()).contains(q.to()) ? "to が文書でない"
+                        : q.from().equals(q.to()) ? "from と to が同じ" : "探せる";
+        Statistics.label("探せない入力の種類").collect(kind).coverage(c -> {
+            c.check("from が文書でない").percentage(p -> p >= 1);
+            c.check("to が文書でない").percentage(p -> p >= 1);
+            c.check("from と to が同じ").percentage(p -> p >= 1);
+        });
+        Statistics.label("一覧にない節点を通る経路がある").collect(passesThroughGhost(q))
+                .coverage(c -> c.check(true).percentage(p -> p >= 5));
         shape("閉路(長さ2以上)を含む", hasCycle(q.category()));
         shape("印のない自己射を含む", q.category().morphisms().stream()
                 .anyMatch(m -> !m.isIdentity() && m.source().equals(m.target())));
@@ -141,6 +151,13 @@ class TraversalServiceProperties {
 
     private static void shape(String label, boolean present) {
         Statistics.label(label).collect(present).coverage(c -> c.check(true).percentage(p -> p >= 5));
+    }
+
+    /** 深さ6までの単純な経路に、途中で文書の一覧にない節点を通るものがある。 */
+    private static boolean passesThroughGhost(PathQuery q) {
+        var ids = objectIds(q.category());
+        return enumerate(q, 6).stream().anyMatch(path -> path.subList(0, path.size() - 1).stream()
+                .anyMatch(m -> !ids.contains(m.target())));
     }
 
     private static boolean hasCycle(Category category) {
