@@ -8,6 +8,7 @@ import dev.catdoc.domain.CategoryObject;
 import dev.catdoc.domain.Functor;
 import dev.catdoc.domain.Morphism;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,7 +134,7 @@ public final class DomainGenerators {
             labels.add(i);
         }
         for (int i = length - 1; i > 0; i--) {
-            java.util.Collections.swap(labels, i, r.nextInt(i + 1));
+            Collections.swap(labels, i, r.nextInt(i + 1));
         }
         return labels;
     }

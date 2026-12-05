@@ -136,6 +136,7 @@ class TraversalServiceProperties {
     private static void report(PathQuery q) {
         var reachable = distance(q) >= 0;
         Statistics.label("届く組か").collect(reachable).atLeast(true, 20).atLeast(false, 20);
+        Statistics.label("探せるが届かない").collect(searchable(q) && !reachable).atLeast(true, 5);
         var kind = !objectIds(q.category()).contains(q.from()) ? "from が文書でない"
                 : !objectIds(q.category()).contains(q.to()) ? "to が文書でない"
                         : q.from().equals(q.to()) ? "from と to が同じ" : "探せる";

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -98,10 +99,10 @@ class PbtTest {
     @Test
     void 検査された例外も失敗になる() {
         var failure = failure(1, Gen.constant("x"), s -> {
-            throw new java.io.IOException("読めない");
+            throw new IOException("読めない");
         });
 
-        assertThat(failure).hasCauseInstanceOf(java.io.IOException.class).hasMessageContaining("読めない");
+        assertThat(failure).hasCauseInstanceOf(IOException.class).hasMessageContaining("読めない");
     }
 
     @Test
