@@ -28,13 +28,13 @@ class TraversalServiceProperties {
     record AllPathsInput(PathQuery q, int maxDepth, int maxPaths) {
     }
 
-    static final Gen<PathQuery> QUERIES = DomainGenerators.pathQueries();
+    private static final Gen<PathQuery> QUERIES = DomainGenerators.pathQueries();
 
     /** 1 から 25。小さい値に寄せて、本数の上限で打ち切るケースが十分出るようにする。 */
-    static final Gen<Integer> MAX_PATHS = Gen.frequency(Gen.weighted(6, Gen.integers(1, 2)),
+    private static final Gen<Integer> MAX_PATHS = Gen.frequency(Gen.weighted(6, Gen.integers(1, 2)),
             Gen.weighted(2, Gen.integers(3, 8)), Gen.weighted(2, Gen.integers(9, 25)));
 
-    static final Gen<AllPathsInput> ALL_PATHS = r -> new AllPathsInput(QUERIES.generate(r),
+    private static final Gen<AllPathsInput> ALL_PATHS = r -> new AllPathsInput(QUERIES.generate(r),
             Gen.integers(0, 6).generate(r), MAX_PATHS.generate(r));
 
     // ---- shortestPath ----

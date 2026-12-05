@@ -89,7 +89,7 @@ public final class DomainGenerators {
             var startObjects = objectIds(0, MAX_TRACE_OBJECTS).generate(r);
             var start = category("c0", startObjects);
             var length = Gen.integers(1, MAX_CHAIN).generate(r);
-            return new TraceSetup(start, chain(r, "c0", startObjects, 0, length));
+            return new TraceSetup(start, chain(r, "c0", startObjects, shuffledLabels(r, length)));
         };
     }
 
@@ -121,20 +121,34 @@ public final class DomainGenerators {
         return changed;
     }
 
+    /** 0 から length-1 の並べ替え。関手の ID の添え字に使い、列の順と ID の順が一致しないようにする。 */
+    private static List<Integer> shuffledLabels(SplittableRandom r, int length) {
+        var labels = new ArrayList<Integer>();
+        for (int i = 0; i < length; i++) {
+            labels.add(i);
+        }
+        for (int i = length - 1; i > 0; i--) {
+            java.util.Collections.swap(labels, i, r.nextInt(i + 1));
+        }
+        return labels;
+    }
+
     /**
-     * from のカテゴリから、index 番目以降 length 本までの関手を作る。pool は from のカテゴリの文書の ID。
+     * from のカテゴリから labels.size() 本の関手を作る。pool は from のカテゴリの文書の ID。
      * 自分に戻る関手は先の文書も pool と同じ、そうでなければ新しい文書の ID を使う。
+     * 関手の ID は "f" + labels の値で、列の中で重ならないが、列の順とは限らない。
      */
-    private static List<Functor> chain(SplittableRandom r, String from, List<String> pool, int index, int length) {
+    private static List<Functor> chain(SplittableRandom r, String from, List<String> pool, List<Integer> labels) {
         var functors = new ArrayList<Functor>();
         var currentFrom = from;
         var currentPool = pool;
-        for (int i = index; i < length; i++) {
+        for (int i = 0; i < labels.size(); i++) {
             var to = frequency(weighted(1, Gen.constant(currentFrom)), weighted(3, Gen.constant("c" + (i + 1))))
                     .generate(r);
             var targets = to.equals(currentFrom) ? currentPool : objectIds(0, MAX_TRACE_OBJECTS).generate(r);
             var mapping = objectMapping(currentPool, targets).generate(r);
-            functors.add(new Functor("f" + i, "f" + i, currentFrom, to, mapping, Map.of()));
+            var id = "f" + labels.get(i);
+            functors.add(new Functor(id, id, currentFrom, to, mapping, Map.of()));
             currentFrom = to;
             currentPool = targets;
         }
@@ -145,10 +159,11 @@ public final class DomainGenerators {
     private static Gen<Map<String, String>> objectMapping(List<String> sources, List<String> targets) {
         Gen<String> target = targets.isEmpty() ? ids()
                 : frequency(weighted(4, Gen.of(targets)), weighted(1, missingId(targets)));
+        Gen<Boolean> mapped = Gen.of(true, false);
         return r -> {
             var mapping = new LinkedHashMap<String, String>();
             for (var source : sources) {
-                if (Gen.of(true, false).generate(r)) {
+                if (mapped.generate(r)) {
                     mapping.put(source, target.generate(r));
                 }
             }

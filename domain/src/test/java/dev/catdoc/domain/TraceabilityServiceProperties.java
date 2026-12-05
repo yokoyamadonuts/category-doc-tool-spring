@@ -20,8 +20,8 @@ class TraceabilityServiceProperties {
 
     private static final int TRIES = 1000;
 
-    static final Gen<TraceSetup> CHAINED = DomainGenerators.chainedTraces();
-    static final Gen<TraceSetup> BROKEN = DomainGenerators.brokenTraces();
+    private static final Gen<TraceSetup> CHAINED = DomainGenerators.chainedTraces();
+    private static final Gen<TraceSetup> BROKEN = DomainGenerators.brokenTraces();
 
     // ---- つながった列 ----
 
@@ -51,7 +51,8 @@ class TraceabilityServiceProperties {
             var trace = TraceabilityService.trace(s.start(), s.chain());
             report(s);
             for (var row : trace.rows()) {
-                assertThat(row.complete()).isEqualTo(row.mappedObjectIds().size() == s.chain().size());
+                assertThat(row.complete())
+                        .isEqualTo(follow(row.objectId(), s.chain()).size() == s.chain().size());
                 assertThat(row.mappedObjectIds().size()).isLessThanOrEqualTo(s.chain().size());
             }
         });
@@ -61,7 +62,13 @@ class TraceabilityServiceProperties {
     void 関手のIDは列の順() {
         Pbt.forAll("関手のIDは列の順", TRIES, CHAINED, s -> {
             var trace = TraceabilityService.trace(s.start(), s.chain());
-            assertThat(trace.functorIds()).isEqualTo(s.chain().stream().map(Functor::id).toList());
+            var ids = s.chain().stream().map(Functor::id).toList();
+            // 2本以上の列で、ID が並べ替えても同じ順になる列ばかりだと、並べ替える実装を見逃す
+            if (ids.size() >= 2) {
+                Statistics.label("関手の ID が昇順でない").collect(!ids.equals(ids.stream().sorted().toList()))
+                        .atLeast(true, 20);
+            }
+            assertThat(trace.functorIds()).isEqualTo(ids);
         });
     }
 
