@@ -21,3 +21,4 @@
 | [0009](0009-graph-layout-with-elk.md) | グラフの配置と矢印の経路を ELK で求める | 採用 |
 | [0010](0010-verify-with-catdoc-verify.md) | 検証を、正しさを証明した catdoc-verify に任せる | 採用 |
 | [0011](0011-glibc-runtime-image.md) | api の実行用イメージを glibc のものにする | 採用 |
+| [0012](0012-in-house-pbt.md) | PBT を自前の仕組みで行う | 採用 |

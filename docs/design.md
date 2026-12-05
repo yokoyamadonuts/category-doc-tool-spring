@@ -139,7 +139,7 @@ api の `CatdocVerifier` は、呼ぶたびに `catdoc-verify` を起動し、�
 | 仕様との一致 | springdoc の出力と `openapi.yaml` を比べる |
 | 層の依存 | ArchUnit |
 | 画面 | Vitest と Testing Library |
-| PBT | jqwik(検証器の入力、検証の結果、保存)と fast-check(画面の純粋な関数)。CI では種を固定する |
+| PBT | Java は自前の仕組み(`domain` の testFixtures の `Gen`、`Pbt`、`Statistics`。0012)で、最短経路、全経路、追跡の性質をオラクルと比べ、検証器の入力、検証の結果、保存も確かめる。画面の純粋な関数は fast-check。種は `PBT_SEED` と `FC_SEED` で、CI では固定する |
 | ミューテーション | PIT(domain と api)と Stryker(画面の純粋な関数)。閾値は測ったスコアから変異1つ分を引く(PIT は四捨五入した整数で比べる)。CI では週に1回と手動で回す。結果は README |
 
 ## CI と依存の更新
