@@ -1,5 +1,8 @@
 package dev.catdoc.api;
 
+import static dev.catdoc.domain.testing.DomainArbitraries.ids;
+import static dev.catdoc.domain.testing.DomainArbitraries.names;
+
 import dev.catdoc.api.application.ProjectGraph;
 import dev.catdoc.domain.Category;
 import dev.catdoc.domain.CategoryObject;
@@ -7,6 +10,7 @@ import dev.catdoc.domain.Composition;
 import dev.catdoc.domain.Functor;
 import dev.catdoc.domain.Morphism;
 import dev.catdoc.domain.NaturalTransformation;
+import dev.catdoc.domain.testing.DomainArbitraries;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,9 +29,6 @@ import net.jqwik.api.arbitraries.ListArbitrary;
  * ランダムなものはほとんど正しくないので、正しいもの(順序の鎖のカテゴリ、恒等関手、恒等の自然変換)も混ぜる。
  */
 public final class ProjectGraphArbitraries {
-
-    /** i と d と f を含めない。恒等射の "id-" や鎖の射の "f" で始まる ID と、ランダムな ID が重ならない。 */
-    private static final String ID_CHARS = "abxyAB01-_要件仕様∘→η";
 
     private static final int MAX_CATEGORIES = 4;
     private static final int MAX_OBJECTS = 5;
@@ -197,18 +198,8 @@ public final class ProjectGraphArbitraries {
         return Arbitraries.frequencyOf(Tuple.of(4, Arbitraries.of(existing)), Tuple.of(1, ids()));
     }
 
-    /** 短くして、ID の重複が起きやすくする。 */
-    private static Arbitrary<String> ids() {
-        return Arbitraries.strings().withChars(ID_CHARS).ofMinLength(1).ofMaxLength(4);
-    }
-
-    private static Arbitrary<String> names() {
-        return Arbitraries.strings().withChars(ID_CHARS + " ").ofMinLength(1).ofMaxLength(8)
-                .filter(s -> !s.isBlank());
-    }
-
     private static Arbitrary<String> texts() {
-        return Arbitraries.strings().withChars(ID_CHARS + " \n#").ofMaxLength(20);
+        return Arbitraries.strings().withChars(DomainArbitraries.ID_CHARS + " \n#").ofMaxLength(20);
     }
 
     private static Arbitrary<Map<String, Object>> metadata() {

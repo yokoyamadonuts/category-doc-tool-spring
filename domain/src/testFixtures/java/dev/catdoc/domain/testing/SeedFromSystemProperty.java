@@ -1,4 +1,4 @@
-package dev.catdoc.api;
+package dev.catdoc.domain.testing;
 
 import net.jqwik.api.lifecycle.AroundPropertyHook;
 import net.jqwik.api.lifecycle.PropagationMode;
