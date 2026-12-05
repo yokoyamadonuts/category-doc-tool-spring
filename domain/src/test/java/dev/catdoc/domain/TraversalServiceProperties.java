@@ -2,22 +2,18 @@ package dev.catdoc.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.catdoc.domain.testing.DomainArbitraries;
-import dev.catdoc.domain.testing.DomainArbitraries.PathQuery;
+import dev.catdoc.domain.testing.DomainGenerators;
+import dev.catdoc.domain.testing.DomainGenerators.PathQuery;
+import dev.catdoc.domain.testing.Gen;
+import dev.catdoc.domain.testing.Pbt;
+import dev.catdoc.domain.testing.Statistics;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.jqwik.api.Arbitraries;
-import net.jqwik.api.Arbitrary;
-import net.jqwik.api.ForAll;
-import net.jqwik.api.Property;
-import net.jqwik.api.Provide;
-import net.jqwik.api.Tuple;
-import net.jqwik.api.constraints.IntRange;
-import net.jqwik.api.statistics.Statistics;
+import org.junit.jupiter.api.Test;
 
 /**
  * 最短経路と全経路の性質。結果は、このクラスの中に書いた素朴なオラクル(幅優先の距離と、単純な経路の全列挙)と比べる。
@@ -26,99 +22,112 @@ import net.jqwik.api.statistics.Statistics;
  */
 class TraversalServiceProperties {
 
-    @Provide
-    Arbitrary<PathQuery> queries() {
-        return DomainArbitraries.pathQueries();
+    private static final int TRIES = 1000;
+
+    /** 全経路の入力。maxDepth は 0 から 6。 */
+    record AllPathsInput(PathQuery q, int maxDepth, int maxPaths) {
     }
 
+    static final Gen<PathQuery> QUERIES = DomainGenerators.pathQueries();
+
     /** 1 から 25。小さい値に寄せて、本数の上限で打ち切るケースが十分出るようにする。 */
-    @Provide
-    Arbitrary<Integer> maxPaths() {
-        return Arbitraries.frequencyOf(Tuple.of(6, Arbitraries.integers().between(1, 2)),
-                Tuple.of(2, Arbitraries.integers().between(3, 8)),
-                Tuple.of(2, Arbitraries.integers().between(9, 25)));
-    }
+    static final Gen<Integer> MAX_PATHS = Gen.frequency(Gen.weighted(6, Gen.integers(1, 2)),
+            Gen.weighted(2, Gen.integers(3, 8)), Gen.weighted(2, Gen.integers(9, 25)));
+
+    static final Gen<AllPathsInput> ALL_PATHS = r -> new AllPathsInput(QUERIES.generate(r),
+            Gen.integers(0, 6).generate(r), MAX_PATHS.generate(r));
 
     // ---- shortestPath ----
 
-    @Property
-    void 最短経路は恒等射を含まない単純な経路で_空になるのは届かないときだけ(@ForAll("queries") PathQuery q) {
-        report(q);
-        var path = TraversalService.shortestPath(q.category(), q.from(), q.to());
-        var distance = distance(q);
-        assertThat(path.isEmpty()).isEqualTo(distance < 0);
-        if (!path.isEmpty()) {
-            assertSimplePath(q, path);
-        }
+    @Test
+    void 最短経路は恒等射を含まない単純な経路で_空になるのは届かないときだけ() {
+        Pbt.forAll("最短経路は恒等射を含まない単純な経路で_空になるのは届かないときだけ", TRIES, QUERIES, q -> {
+            report(q);
+            var path = TraversalService.shortestPath(q.category(), q.from(), q.to());
+            var distance = distance(q);
+            assertThat(path.isEmpty()).isEqualTo(distance < 0);
+            if (!path.isEmpty()) {
+                assertSimplePath(q, path);
+            }
+        });
     }
 
-    @Property
-    void 最短経路の長さはオラクルの最短の距離と同じ(@ForAll("queries") PathQuery q) {
-        report(q);
-        var distance = distance(q);
-        var path = TraversalService.shortestPath(q.category(), q.from(), q.to());
-        assertThat(path).hasSize(Math.max(distance, 0));
+    @Test
+    void 最短経路の長さはオラクルの最短の距離と同じ() {
+        Pbt.forAll("最短経路の長さはオラクルの最短の距離と同じ", TRIES, QUERIES, q -> {
+            report(q);
+            var distance = distance(q);
+            var path = TraversalService.shortestPath(q.category(), q.from(), q.to());
+            assertThat(path).hasSize(Math.max(distance, 0));
+        });
     }
 
     // ---- allPaths ----
 
-    @Property
-    void 全経路のどれも恒等射を含まない単純な経路で_深さの上限以下(@ForAll("queries") PathQuery q,
-            @ForAll @IntRange(min = 0, max = 6) int maxDepth, @ForAll("maxPaths") int maxPaths) {
-        report(q);
-        var paths = TraversalService.allPaths(q.category(), q.from(), q.to(), maxDepth, maxPaths);
-        for (var path : paths) {
-            assertSimplePath(q, path);
-            assertThat(path.size()).isLessThanOrEqualTo(maxDepth);
-        }
+    @Test
+    void 全経路のどれも恒等射を含まない単純な経路で_深さの上限以下() {
+        Pbt.forAll("全経路のどれも恒等射を含まない単純な経路で_深さの上限以下", TRIES, ALL_PATHS, in -> {
+            var q = in.q();
+            report(q);
+            var paths = TraversalService.allPaths(q.category(), q.from(), q.to(), in.maxDepth(), in.maxPaths());
+            for (var path : paths) {
+                assertSimplePath(q, path);
+                assertThat(path.size()).isLessThanOrEqualTo(in.maxDepth());
+            }
+        });
     }
 
-    @Property
-    void 全経路は短い順に並び_重複がなく_本数の上限以下(@ForAll("queries") PathQuery q,
-            @ForAll @IntRange(min = 0, max = 6) int maxDepth, @ForAll("maxPaths") int maxPaths) {
-        report(q);
-        var paths = TraversalService.allPaths(q.category(), q.from(), q.to(), maxDepth, maxPaths);
-        assertThat(paths).hasSizeLessThanOrEqualTo(maxPaths);
-        assertThat(new HashSet<>(paths)).hasSameSizeAs(paths);
-        for (int i = 1; i < paths.size(); i++) {
-            assertThat(paths.get(i).size()).isGreaterThanOrEqualTo(paths.get(i - 1).size());
-        }
+    @Test
+    void 全経路は短い順に並び_重複がなく_本数の上限以下() {
+        Pbt.forAll("全経路は短い順に並び_重複がなく_本数の上限以下", TRIES, ALL_PATHS, in -> {
+            var q = in.q();
+            report(q);
+            var paths = TraversalService.allPaths(q.category(), q.from(), q.to(), in.maxDepth(), in.maxPaths());
+            assertThat(paths).hasSizeLessThanOrEqualTo(in.maxPaths());
+            assertThat(new HashSet<>(paths)).hasSameSizeAs(paths);
+            for (int i = 1; i < paths.size(); i++) {
+                assertThat(paths.get(i).size()).isGreaterThanOrEqualTo(paths.get(i - 1).size());
+            }
+        });
     }
 
-    @Property
-    void 全経路が上限に届かないときは_オラクルの全列挙と同じ集合(@ForAll("queries") PathQuery q,
-            @ForAll @IntRange(min = 0, max = 6) int maxDepth, @ForAll("maxPaths") int maxPaths) {
-        report(q);
-        var paths = TraversalService.allPaths(q.category(), q.from(), q.to(), maxDepth, maxPaths);
-        var expected = enumerate(q, maxDepth);
-        var truncated = paths.size() >= maxPaths;
-        Statistics.label("本数の上限で打ち切った").collect(truncated)
-                .coverage(c -> c.check(true).percentage(p -> p >= 5));
-        if (!truncated) {
-            assertThat(new HashSet<>(paths)).isEqualTo(new HashSet<>(expected));
-            assertThat(paths).hasSameSizeAs(expected);
-        } else {
-            // 上限で打ち切ったときは、返ったものがすべてオラクルの経路で、返らなかったどの経路も、返った最長の経路より短くない
-            assertThat(expected).containsAll(paths);
-            int longest = paths.stream().mapToInt(List::size).max().orElseThrow();
-            var returned = new HashSet<>(paths);
-            for (var path : expected) {
-                if (!returned.contains(path)) {
-                    assertThat(path.size()).isGreaterThanOrEqualTo(longest);
+    @Test
+    void 全経路が上限に届かないときは_オラクルの全列挙と同じ集合() {
+        Pbt.forAll("全経路が上限に届かないときは_オラクルの全列挙と同じ集合", TRIES, ALL_PATHS, in -> {
+            var q = in.q();
+            report(q);
+            var paths = TraversalService.allPaths(q.category(), q.from(), q.to(), in.maxDepth(), in.maxPaths());
+            var expected = enumerate(q, in.maxDepth());
+            var truncated = paths.size() >= in.maxPaths();
+            Statistics.label("本数の上限で打ち切った").collect(truncated).atLeast(true, 5);
+            if (!truncated) {
+                assertThat(new HashSet<>(paths)).isEqualTo(new HashSet<>(expected));
+                assertThat(paths).hasSameSizeAs(expected);
+            } else {
+                // 上限で打ち切ったときは、返ったものがすべてオラクルの経路で、返らなかったどの経路も、返った最長の経路より短くない
+                assertThat(expected).containsAll(paths);
+                int longest = paths.stream().mapToInt(List::size).max().orElseThrow();
+                var returned = new HashSet<>(paths);
+                for (var path : expected) {
+                    if (!returned.contains(path)) {
+                        assertThat(path.size()).isGreaterThanOrEqualTo(longest);
+                    }
                 }
             }
-        }
+        });
     }
 
-    @Property
-    void 全経路の最初の経路の長さは最短経路と同じ(@ForAll("queries") PathQuery q,
-            @ForAll @IntRange(min = 0, max = 6) int maxDepth, @ForAll("maxPaths") int maxPaths) {
-        report(q);
-        var paths = TraversalService.allPaths(q.category(), q.from(), q.to(), maxDepth, maxPaths);
-        var shortest = TraversalService.shortestPath(q.category(), q.from(), q.to());
-        if (!paths.isEmpty()) {
-            assertThat(paths.get(0)).hasSameSizeAs(shortest);
-        }
+    @Test
+    void 全経路の最初の経路の長さは最短経路と同じ() {
+        Pbt.forAll("全経路の最初の経路の長さは最短経路と同じ", TRIES, ALL_PATHS, in -> {
+            var q = in.q();
+            report(q);
+            var paths = TraversalService.allPaths(q.category(), q.from(), q.to(), in.maxDepth(), in.maxPaths());
+            var shortest = TraversalService.shortestPath(q.category(), q.from(), q.to());
+            if (!paths.isEmpty()) {
+                assertThat(paths.get(0)).hasSameSizeAs(shortest);
+            }
+        });
     }
 
     // ---- 生成した入力の偏りの確認 ----
@@ -126,20 +135,13 @@ class TraversalServiceProperties {
     /** 入力の形の割合を出し、どの形も一定以上出ることを確かめる。 */
     private static void report(PathQuery q) {
         var reachable = distance(q) >= 0;
-        Statistics.label("届く組か").collect(reachable).coverage(c -> {
-            c.check(true).percentage(p -> p >= 20);
-            c.check(false).percentage(p -> p >= 20);
-        });
+        Statistics.label("届く組か").collect(reachable).atLeast(true, 20).atLeast(false, 20);
         var kind = !objectIds(q.category()).contains(q.from()) ? "from が文書でない"
                 : !objectIds(q.category()).contains(q.to()) ? "to が文書でない"
                         : q.from().equals(q.to()) ? "from と to が同じ" : "探せる";
-        Statistics.label("探せない入力の種類").collect(kind).coverage(c -> {
-            c.check("from が文書でない").percentage(p -> p >= 1);
-            c.check("to が文書でない").percentage(p -> p >= 1);
-            c.check("from と to が同じ").percentage(p -> p >= 1);
-        });
-        Statistics.label("一覧にない節点を通る経路がある").collect(passesThroughGhost(q))
-                .coverage(c -> c.check(true).percentage(p -> p >= 5));
+        Statistics.label("探せない入力の種類").collect(kind).atLeast("from が文書でない", 1).atLeast("to が文書でない", 1)
+                .atLeast("from と to が同じ", 1);
+        Statistics.label("一覧にない節点を通る経路がある").collect(passesThroughGhost(q)).atLeast(true, 5);
         shape("閉路(長さ2以上)を含む", hasCycle(q.category()));
         shape("印のない自己射を含む", q.category().morphisms().stream()
                 .anyMatch(m -> !m.isIdentity() && m.source().equals(m.target())));
@@ -150,7 +152,7 @@ class TraversalServiceProperties {
     }
 
     private static void shape(String label, boolean present) {
-        Statistics.label(label).collect(present).coverage(c -> c.check(true).percentage(p -> p >= 5));
+        Statistics.label(label).collect(present).atLeast(true, 5);
     }
 
     /** 深さ6までの単純な経路に、途中で文書の一覧にない節点を通るものがある。 */
