@@ -57,6 +57,7 @@ class PbtTest {
         assertThat(Pbt.resolveSeed("20261130")).isEqualTo(20261130L);
         assertThat(Pbt.resolveSeed(" -7 ")).isEqualTo(-7L);
         assertThat(Pbt.resolveSeed(null)).isEqualTo(Pbt.resolveSeed(""));
+        assertThat(Pbt.resolveSeed("  ")).isEqualTo(Pbt.resolveSeed(null));
         assertThatIllegalArgumentException().isThrownBy(() -> Pbt.resolveSeed("abc"))
                 .withMessageContaining("catdoc.pbt.seed").withMessageContaining("abc");
     }
@@ -110,6 +111,54 @@ class PbtTest {
 
         assertThat(failure).hasMessageContaining("PBT_SEED=5").hasMessageContaining("1 回目の試行")
                 .hasCauseInstanceOf(Gen.GenerationException.class);
+    }
+
+    @Test
+    void 種を渡さなければシステムプロパティの種で回す() {
+        var previous = System.getProperty(Pbt.SEED_PROPERTY);
+        System.setProperty(Pbt.SEED_PROPERTY, "1234");
+        try {
+            var seen = new ArrayList<List<Integer>>();
+            var out = stdout(() -> Pbt.forAll("性質", 20, INPUTS, seen::add));
+
+            assertThat(Pbt.seed()).isEqualTo(1234L);
+            assertThat(out).contains("種 1234、");
+            assertThat(seen).isEqualTo(inputs(1234, "性質", INPUTS));
+        } finally {
+            if (previous == null) {
+                System.clearProperty(Pbt.SEED_PROPERTY);
+            } else {
+                System.setProperty(Pbt.SEED_PROPERTY, previous);
+            }
+        }
+    }
+
+    @Test
+    void 確かめる関数が投げたErrorも種と試行の番号と入力を添えて落ちる() {
+        var failure = failure(11, Gen.constant("循環"), s -> {
+            throw new StackOverflowError("深すぎる");
+        });
+
+        assertThat(failure).hasMessageContaining("PBT_SEED=11").hasMessageContaining("1 回目の試行")
+                .hasMessageContaining("入力: 循環").hasCauseInstanceOf(StackOverflowError.class);
+    }
+
+    @Test
+    void 生成器が投げたErrorも種を添えて落ちる() {
+        Gen<String> overflowing = r -> {
+            throw new StackOverflowError("深すぎる");
+        };
+        var failure = failure(12, overflowing, s -> {
+        });
+
+        assertThat(failure).hasMessageContaining("PBT_SEED=12").hasCauseInstanceOf(StackOverflowError.class);
+    }
+
+    @Test
+    void メモリが尽きたときはそのまま投げる() {
+        assertThatThrownBy(() -> stdout(() -> Pbt.forAll(13, "メモリ", 10, Gen.constant(0), n -> {
+            throw new OutOfMemoryError("試し");
+        }))).isExactlyInstanceOf(OutOfMemoryError.class);
     }
 
     @Test
@@ -262,7 +311,8 @@ class PbtTest {
     @Test
     void 一意の値が足りなければ分かる例外() {
         assertThatThrownBy(() -> Gen.integers(0, 2).uniqueList(4, 4).generate(new SplittableRandom(1)))
-                .isInstanceOf(Gen.GenerationException.class).hasMessageContaining("4");
+                .isInstanceOf(Gen.GenerationException.class).hasMessageStartingWith("一意のリストの要素")
+                .hasMessageContaining("欲しいのは 4 個");
     }
 
     @Test

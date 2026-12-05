@@ -49,6 +49,7 @@ public interface Gen<T> {
         return random -> copy.get(random.nextInt(copy.size()));
     }
 
+    /** values のどれか。生成器から選ぶときは {@link #oneOf} を使う({@code of(genA, genB)} は生成器そのものを返す)。 */
     @SafeVarargs
     static <T> Gen<T> of(T... values) {
         return of(List.of(values));

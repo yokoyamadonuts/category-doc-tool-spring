@@ -6,7 +6,8 @@ import java.util.SplittableRandom;
 
 /**
  * 性質を回す。{@code Pbt.forAll("名前", 1000, gen, input -> { ... })} は、gen から入力を作って確かめることを 1000 回くり返す。
- * 確かめる関数が例外を投げたら、種、何回目の試行か、入力、元の例外を含む AssertionError で落ちる。縮小(shrinking)はしない。
+ * 確かめる関数や生成器が例外やエラーを投げたら、種、何回目の試行か、入力、元の例外を含む AssertionError で落ちる
+ * (StackOverflowError も包む。ほかの VirtualMachineError はそのまま投げる)。縮小(shrinking)はしない。
  *
  * <p>種はシステムプロパティ {@value #SEED_PROPERTY}(Gradle が環境変数 PBT_SEED から渡す)。なければ JVM ごとに乱数で決める。
  * 性質ごとの乱数は、種と性質の名前から決める。性質の順や数が変わっても、ほかの性質の入力は変わらない。
@@ -49,13 +50,15 @@ public final class Pbt {
                 T input;
                 try {
                     input = gen.generate(tryRandom);
-                } catch (RuntimeException e) {
+                } catch (Throwable e) {
+                    rethrowIfFatal(e);
                     throw new AssertionError(where(name, i, seed) + "で入力を作れなかった。\n原因: " + e
                             + "\n" + hint(seed), e);
                 }
                 try {
                     check.check(input);
-                } catch (Exception | AssertionError e) {
+                } catch (Throwable e) {
+                    rethrowIfFatal(e);
                     throw new AssertionError(where(name, i, seed) + "で落ちた。\n入力: " + input + "\n原因: " + e
                             + "\n" + hint(seed), e);
                 }
@@ -85,6 +88,16 @@ public final class Pbt {
             return Long.parseLong(value.strip());
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(SEED_PROPERTY + "(PBT_SEED)は整数でなければならない: " + value, e);
+        }
+    }
+
+    /**
+     * JVM が続けられないエラー(メモリが尽きた、など)は、包まずにそのまま投げる。
+     * StackOverflowError は包む。循環するグラフで再帰が止まらないのは、性質の失敗としてありうる。
+     */
+    private static void rethrowIfFatal(Throwable e) {
+        if (e instanceof VirtualMachineError fatal && !(e instanceof StackOverflowError)) {
+            throw fatal;
         }
     }
 
